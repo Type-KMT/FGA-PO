@@ -81,6 +81,11 @@ tags. The legacy workflows are manual-only, every job hard-skipped, and have no
 credential inputs or script commands. The lockfile is unchanged because all original
 `uses` sets were preserved in those inert jobs. The official extension is still
 required for any change to those sets, including eventual retirement-file deletion.
+The official gh-actions-lock v0.5.1 `--verify-local` confirmed complete coverage of
+all six workflow files for the initial review candidate. Offline coverage does not
+verify live reference reachability; `--verify` was not executed. Remove the retired
+references only with an official regenerated and reviewed lockfile.
+
 No workflow executes a release, publishes wiki/translations/comments, uploads APK
 or mapping artifacts, or uses secrets.
 
@@ -97,8 +102,12 @@ python3 tools/prepare_upstream_sync.py
 
 The helper fetches the two approved remotes, verifies the previously recorded upstream
 SHA is their common ancestor, checks for existing local/remote sync branches, stops
-when sensitive permissions/security/build/CI paths changed, and prepares an
-`upstream-sync/<sha>` local branch based on exact latest `origin/main`. A merge is
+when sensitive permissions/security/build/CI/license paths changed, and prepares an
+`upstream-sync/<sha>` local branch based on exact latest `origin/main`.
+Before the initial Personal Order PR is merged, `main` may not yet have the
+provenance file. If its SHA exactly matches upstream, the helper reports no
+update without preparing a branch. If upstream has advanced, it stops until the
+initial provenance is reviewed and present on `main`. A merge is
 prepared with `--no-commit --no-ff`; conflicts remain untouched for review. Nothing
 is pushed or committed by the helper. An equivalent update may already have an
 open or closed PR: before pushing, inspect the fork's GitHub PR list for that branch

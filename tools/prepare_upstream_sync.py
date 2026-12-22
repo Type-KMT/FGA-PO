@@ -51,9 +51,12 @@ def clean(repo):
 def protected(path):
     # A conservative pause, not an assertion that every other path is safe.
     p = path.lower()
-    return (p.startswith((".github/", ".git/", "gradle/", "fastlane/", "tools/",
+    name = Path(p).name
+    return (name.startswith(("license", "licence", "notice", "copying"))
+            or name in {".gitmodules", ".gitattributes", "libs.versions.toml"}
+            or p.startswith((".github/", ".git/", "gradle/", "fastlane/", "tools/",
                          "docs/agents/", ".claude/", "gradlew", "gemfile"))
-            or p.endswith(("androidmanifest.xml", "build.gradle.kts", "settings.gradle.kts",
+            or p.endswith(("androidmanifest.xml", ".gradle", ".gradle.kts",
                            "gradle.properties", "agents.md", ".jks", ".keystore", ".gpg"))
             or any(part in p for part in ("/accessibility/", "/root/", "/shizuku/", "/runner/",
                                           "/imaging/", "storageprovider.kt", "mainactivity.kt",
@@ -65,7 +68,12 @@ def prepare_local(repo, base_ref, latest_ref, remote_branch_present):
     clean(repo)
     main = rev(repo, base_ref)
     latest = rev(repo, latest_ref)
-    recorded = git(repo, "show", f"{main}:{BASE_FILE}").stdout.strip()
+    provenance = git(repo, "show", f"{main}:{BASE_FILE}", check=False)
+    if provenance.returncode:
+        if main == latest:
+            return "No new upstream commits. Initial provenance is not yet available on main."
+        raise Stop("Initial upstream provenance is not available on main; review it before syncing.")
+    recorded = provenance.stdout.strip()
     require(re.fullmatch("[0-9a-f]{40}", recorded), "Invalid recorded upstream SHA")
     require(git(repo, "merge-base", "--is-ancestor", recorded, main, check=False).returncode == 0,
             "Recorded upstream is not an ancestor of main")

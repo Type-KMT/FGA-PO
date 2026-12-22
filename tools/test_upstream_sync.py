@@ -48,6 +48,23 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(self.plan(), "No new upstream commits.")
         self.assertEqual(git(self.repo, "branch", "--show-current"), "main")
 
+    def test_initial_fork_matches_upstream_without_provenance(self):
+        git(self.repo, "branch", "initial-main", self.base)
+        self.assertEqual(
+            prepare_local(self.repo, "initial-main", "upstream", lambda _: False),
+            "No new upstream commits. Initial provenance is not yet available on main.",
+        )
+        self.assertEqual(git(self.repo, "branch", "--show-current"), "main")
+        self.assertEqual(git(self.repo, "rev-parse", "initial-main"), self.base)
+
+    def test_initial_fork_with_new_upstream_requires_provenance(self):
+        git(self.repo, "branch", "initial-main", self.base)
+        self.change()
+        with self.assertRaisesRegex(Stop, "Initial upstream provenance"):
+            prepare_local(self.repo, "initial-main", "upstream", lambda _: False)
+        self.assertEqual(git(self.repo, "branch", "--show-current"), "main")
+        self.assertEqual(git(self.repo, "rev-parse", "initial-main"), self.base)
+
     def test_prepare_uncommitted_local_merge(self):
         self.change()
         latest = git(self.repo, "rev-parse", "upstream")
@@ -71,6 +88,18 @@ class SyncTests(unittest.TestCase):
 
     def test_review_sensitive(self):
         self.change(".github/workflows/ci.yml")
+        with self.assertRaisesRegex(Stop, "review before"):
+            self.plan()
+        self.assertEqual(git(self.repo, "branch", "--show-current"), "main")
+
+    def test_license_change_requires_review(self):
+        self.change("docs/NOTICE.txt")
+        with self.assertRaisesRegex(Stop, "review before"):
+            self.plan()
+        self.assertEqual(git(self.repo, "branch", "--show-current"), "main")
+
+    def test_gitmodule_change_requires_review(self):
+        self.change(".gitmodules")
         with self.assertRaisesRegex(Stop, "review before"):
             self.plan()
         self.assertEqual(git(self.repo, "branch", "--show-current"), "main")
