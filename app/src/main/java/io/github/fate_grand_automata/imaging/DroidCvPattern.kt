@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.imaging
 
 import android.graphics.Bitmap
 import androidx.core.graphics.createBitmap
+import io.github.fate_grand_automata.scripts.models.CardSwapTemplatePng
+import io.github.fate_grand_automata.scripts.models.NpFormTemplatePng
 import io.github.lib_automata.Match
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
@@ -10,6 +12,7 @@ import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.MatOfByte
+import org.opencv.core.MatOfDouble
 import org.opencv.core.MatOfPoint
 import org.opencv.core.Point
 import org.opencv.core.Rect
@@ -22,10 +25,14 @@ import java.io.OutputStream
 import kotlin.math.roundToInt
 import org.opencv.core.Size as CvSize
 
-class DroidCvPattern(private var mat: Mat = Mat(), private val ownsMat: Boolean = true, override var tag: String = "") :
-    Pattern {
-    private companion object {
-        fun makeMat(stream: InputStream, isColor: Boolean): Mat {
+class DroidCvPattern(
+    private var mat: Mat = Mat(),
+    private val ownsMat: Boolean = true,
+    override var tag: String = "",
+    private val templateMask: Mat? = null,
+) : Pattern {
+    companion object {
+        private fun makeMat(stream: InputStream, isColor: Boolean): Mat {
             val byteArray = stream.readBytes()
 
             return MatOfByte(*byteArray).use {
@@ -33,6 +40,92 @@ class DroidCvPattern(private var mat: Mat = Mat(), private val ownsMat: Boolean 
                     it,
                     if (isColor) Imgcodecs.IMREAD_COLOR else Imgcodecs.IMREAD_GRAYSCALE,
                 )
+            }
+        }
+
+        /** Reject incomplete, transparent or uninformative user-selected portrait crops. */
+        fun npFormTemplate(bytes: ByteArray): DroidCvPattern {
+            require(NpFormTemplatePng.isAllowed(bytes))
+            val source = MatOfByte(*bytes).use { Imgcodecs.imdecode(it, Imgcodecs.IMREAD_UNCHANGED) }
+            val gray = Mat()
+            try {
+                require(
+                    !source.empty() && source.width() == 20 && source.height() == 40 && source.depth() == CvType.CV_8U,
+                )
+                when (source.channels()) {
+                    1 -> source.copyTo(gray)
+
+                    3 -> Imgproc.cvtColor(source, gray, Imgproc.COLOR_BGR2GRAY)
+
+                    4 -> {
+                        Mat().use { alpha ->
+                            Core.extractChannel(source, alpha, 3)
+                            require(Core.minMaxLoc(alpha).minVal == 255.0)
+                        }
+                        Imgproc.cvtColor(source, gray, Imgproc.COLOR_BGRA2GRAY)
+                    }
+
+                    else -> error("Unsupported portrait channels")
+                }
+                MatOfDouble().use { mean ->
+                    MatOfDouble().use { deviation ->
+                        Core.meanStdDev(gray, mean, deviation)
+                        require(deviation.toArray().firstOrNull()?.let { it.isFinite() && it >= 5.0 } == true)
+                    }
+                }
+                return DroidCvPattern(gray, tag = "LocalNpForm")
+            } catch (error: Throwable) {
+                gray.release()
+                throw error
+            } finally {
+                source.release()
+            }
+        }
+
+        /** A distinct file must also have a distinct grayscale image. */
+        fun validateNpFormPair(before: DroidCvPattern, after: DroidCvPattern) {
+            require(Core.norm(before.mat, after.mat, Core.NORM_L1) > 0.0)
+        }
+
+        /**
+         * The mask uses only fully opaque pixels from a locally imported RGBA PNG.
+         * Reject uniform/empty masks before correlation (undefined normalised scores).
+         */
+        fun maskedCardSwapTemplate(bytes: ByteArray, isColor: Boolean): DroidCvPattern {
+            require(CardSwapTemplatePng.isAllowed(bytes))
+            val rgba = MatOfByte(*bytes).use { Imgcodecs.imdecode(it, Imgcodecs.IMREAD_UNCHANGED) }
+            val gray = Mat()
+            val alpha = Mat()
+            val mask = Mat()
+            val result = Mat()
+            try {
+                require(!rgba.empty() && rgba.channels() == 4 && rgba.depth() == CvType.CV_8U)
+                require(rgba.width() in 8..136 && rgba.height() in 8..120)
+                Core.extractChannel(rgba, alpha, 3)
+                Core.compare(alpha, Scalar(255.0), mask, Core.CMP_EQ)
+                val opaqueCount = Core.countNonZero(mask)
+                require(opaqueCount >= 16 && opaqueCount < rgba.width() * rgba.height())
+                Imgproc.cvtColor(rgba, gray, Imgproc.COLOR_BGRA2GRAY)
+                MatOfDouble().use { mean ->
+                    MatOfDouble().use { deviation ->
+                        Core.meanStdDev(gray, mean, deviation, mask)
+                        require(deviation.toArray().firstOrNull()?.let { it.isFinite() && it >= 5.0 } == true)
+                    }
+                }
+                if (isColor) {
+                    Imgproc.cvtColor(rgba, result, Imgproc.COLOR_BGRA2BGR)
+                } else {
+                    gray.copyTo(result)
+                }
+                return DroidCvPattern(result, tag = "LocalCardSwap", templateMask = mask)
+            } catch (error: Throwable) {
+                result.release()
+                mask.release()
+                throw error
+            } finally {
+                alpha.release()
+                gray.release()
+                rgba.release()
             }
         }
     }
@@ -45,6 +138,7 @@ class DroidCvPattern(private var mat: Mat = Mat(), private val ownsMat: Boolean 
         if (ownsMat) {
             mat.release()
         }
+        templateMask?.release()
     }
 
     /**
@@ -66,12 +160,14 @@ class DroidCvPattern(private var mat: Mat = Mat(), private val ownsMat: Boolean 
     }
 
     override fun resize(size: Size): Pattern {
+        check(templateMask == null)
         val resizedMat = Mat().apply { resize(mat, this, size) }
 
         return DroidCvPattern(resizedMat, tag = tag)
     }
 
     override fun resize(target: Pattern, size: Size) {
+        check(templateMask == null && (target as? DroidCvPattern)?.templateMask == null)
         if (target is DroidCvPattern) {
             resize(mat, target.mat, size)
         }
@@ -80,16 +176,30 @@ class DroidCvPattern(private var mat: Mat = Mat(), private val ownsMat: Boolean 
     }
 
     private fun match(template: Pattern): Mat? {
+        check(templateMask == null)
         if (template is DroidCvPattern) {
             if (template.width <= width && template.height <= height) {
                 val result = Mat()
-                Imgproc.matchTemplate(
-                    mat,
-                    template.mat,
-                    result,
-                    Imgproc.TM_CCOEFF_NORMED,
-                )
-                return result
+                try {
+                    val mask = template.templateMask
+                    if (mask == null) {
+                        Imgproc.matchTemplate(mat, template.mat, result, Imgproc.TM_CCOEFF_NORMED)
+                    } else {
+                        Imgproc.matchTemplate(mat, template.mat, result, Imgproc.TM_CCOEFF_NORMED, mask)
+                        Mat().use { valid ->
+                            Mat().use { invalid ->
+                                // Reject NaN/Inf/out-of-range values, including degenerate source windows.
+                                Core.inRange(result, Scalar(-1.0), Scalar(1.0), valid)
+                                Core.bitwise_not(valid, invalid)
+                                result.setTo(Scalar(-2.0), invalid)
+                            }
+                        }
+                    }
+                    return result
+                } catch (error: Throwable) {
+                    result.release()
+                    throw error
+                }
             } else {
                 Timber.v("Skipped matching $template: Region out of bounds")
             }
@@ -155,6 +265,7 @@ class DroidCvPattern(private var mat: Mat = Mat(), private val ownsMat: Boolean 
     override val height get() = mat.height()
 
     override fun crop(region: Region): Pattern {
+        check(templateMask == null)
         val clippedRegion = Region(0, 0, width, height)
             .clip(region)
 
@@ -186,9 +297,13 @@ class DroidCvPattern(private var mat: Mat = Mat(), private val ownsMat: Boolean 
         }
     }
 
-    override fun copy() = DroidCvPattern(mat.clone(), tag = tag)
+    override fun copy(): DroidCvPattern {
+        check(templateMask == null)
+        return DroidCvPattern(mat.clone(), tag = tag)
+    }
 
     override fun threshold(value: Double): Pattern {
+        check(templateMask == null)
         val result = Mat()
 
         Imgproc.threshold(mat, result, value * 255, 255.0, Imgproc.THRESH_BINARY)

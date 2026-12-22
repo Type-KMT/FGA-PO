@@ -103,7 +103,10 @@ class Card @Inject constructor(
 
     fun clickCommandCards(cards: List<ParsedCard>, npUsage: NPUsage) {
         // Resolve all three choices before the first tap. Bypass normal priority, rearranging and NP spam.
-        if ((npUsage.strictCards != null || npUsage.servantColors != null) &&
+        if ((
+                npUsage.strictCards != null || npUsage.servantColors != null || npUsage.npTransformOwner != null ||
+                    battleConfig.cardSwapDetection
+                ) &&
             (prefs.useRootForScreenshots || prefs.useShizuku)
         ) {
             throw AutoBattle.BattleExitException(AutoBattle.ExitReason.StrictCardRequiresAccessibility)
@@ -117,8 +120,22 @@ class Card @Inject constructor(
             return
         }
 
-        val pickedCards = pickCards(cards, npUsage)
-            .take(3)
+        val owner = npUsage.npTransformOwner
+        val pickedCards = pickCards(cards, npUsage).take(if (owner == null) 3 else 2)
+        val verifiedNps = owner?.let {
+            val nps = npUsage.nps + spamNps
+            if (pickedCards.size != 2 || pickedCards.toSet().size != 2 ||
+                pickedCards.any { chosen ->
+                    cards.none { it.card == chosen && !it.isStunned && it.type != CardTypeEnum.Unknown }
+                }
+            ) {
+                throw AutoBattle.BattleExitException(
+                    AutoBattle.ExitReason.NpTransformationUnverified("^${it.position}"),
+                )
+            }
+            servantTracker.armNpTransformation(npUsage, nps)
+            nps
+        }
 
         if (npUsage.cardsBeforeNP > 0) {
             pickedCards
@@ -127,7 +144,7 @@ class Card @Inject constructor(
                 .forEach { caster.use(it) }
         }
 
-        val nps = npUsage.nps + spamNps
+        val nps = verifiedNps ?: (npUsage.nps + spamNps)
 
         if (nps.isNotEmpty()) {
             nps

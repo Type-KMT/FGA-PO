@@ -11,6 +11,7 @@ import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.MaterialEnum
+import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.lib_automata.ColorManager
 import io.github.lib_automata.Pattern
@@ -112,6 +113,14 @@ class ImageLoader @Inject constructor(
                 fileLoader(kind, name)
             }
         }
+
+    override fun readLocalCardSwapTemplate() = LocalCardSwapTemplate.read(context)
+
+    override fun loadLocalCardSwapPattern(bytes: ByteArray): Pattern =
+        DroidCvPattern.maskedCardSwapTemplate(bytes, colorManager.isColor)
+
+    override fun loadLocalNpFormTemplates(owner: TeamSlot): Pair<Pattern, Pattern>? =
+        LocalNpFormTemplates.load(context, owner)
 
     override fun loadMaterial(material: MaterialEnum) = regionCachedPatterns.getOrPut(key("materials/$material")) {
         DroidCvPattern(

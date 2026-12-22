@@ -10,6 +10,8 @@ data class ParsedCard(
     val type: CardTypeEnum,
     val affinity: CardAffinityEnum = CardAffinityEnum.Normal,
     val isStunned: Boolean = false,
+    /** Label recognized on screen before an explicitly enabled card-swap rule. */
+    val originalType: CardTypeEnum = type,
 ) {
     override fun equals(other: Any?) = other is ParsedCard && card == other.card
 

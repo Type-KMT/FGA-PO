@@ -35,6 +35,8 @@ interface IBattleConfig {
 
     val server: GameServer?
 
+    val cardSwapDetection: Boolean get() = false
+
     val addRaidTurnDelay: Boolean
     val raidTurnDelaySeconds: Int
 

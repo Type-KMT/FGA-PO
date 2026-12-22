@@ -61,6 +61,7 @@ fun SkillCommandGroup(config: BattleConfigCore, vm: BattleConfigScreenViewModel,
         val unavailablePaste = stringResource(R.string.fga_po_clipboard_no_text)
         val strictInvalidCommand = stringResource(R.string.fga_po_strict_syntax_help)
         val servantColorHelp = stringResource(R.string.fga_po_servant_color_help)
+        val transformationHelp = stringResource(R.string.fga_po_np_transform_help)
 
         Column {
             key(pasteRevision) {
@@ -80,6 +81,7 @@ fun SkillCommandGroup(config: BattleConfigCore, vm: BattleConfigScreenViewModel,
                             val help = buildString {
                                 if ('&' in it) append("\n$strictInvalidCommand")
                                 if ('~' in it) append("\n$servantColorHelp")
+                                if ('^' in it) append("\n$transformationHelp")
                             }
                             errorMessage = invalidCommandMessage.format(reason) + help
                         }
@@ -129,6 +131,12 @@ fun SkillCommandGroup(config: BattleConfigCore, vm: BattleConfigScreenViewModel,
 
             Text(
                 text = servantColorHelp,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+
+            Text(
+                text = transformationHelp,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )

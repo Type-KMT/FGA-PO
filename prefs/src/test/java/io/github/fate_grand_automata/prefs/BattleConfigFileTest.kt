@@ -36,12 +36,14 @@ class BattleConfigFileTest {
             mapOf(
                 "autoskill_name" to "Test config",
                 "autoskill_cmd" to command,
+                "po_card_swap_detection" to true,
                 "use_servant_priority" to true,
                 "shuffle_cards_wave" to 3,
             ),
         )
 
         assertThat(decoded["autoskill_cmd"]).isEqualTo(command)
+        assertThat(decoded["po_card_swap_detection"]).isEqualTo(true)
         assertThat(decoded["autoskill_name"]).isEqualTo("Test config")
         assertThat(decoded["use_servant_priority"]).isEqualTo(true)
         assertThat(decoded["shuffle_cards_wave"]).isEqualTo(3)

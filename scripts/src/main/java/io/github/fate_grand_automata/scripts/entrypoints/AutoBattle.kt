@@ -75,6 +75,8 @@ class AutoBattle @Inject constructor(
         class CardPriorityParseError(val msg: String) : ExitReason()
         class StrictCardSelectionFailed(val order: String) : ExitReason()
         data object StrictCardRequiresAccessibility : ExitReason()
+        data object CardSwapTemplateUnavailable : ExitReason()
+        class NpTransformationUnverified(val expected: String) : ExitReason()
         data object Paused : ExitReason()
         data object StopAfterThisRun : ExitReason()
         data object OutOfCommandSpells : ExitReason()
@@ -98,7 +100,9 @@ class AutoBattle @Inject constructor(
 
     override fun script(): Nothing {
         try {
-            if (skillCommand.usesPersonalCardSelection && (prefs.useRootForScreenshots || prefs.useShizuku)) {
+            if ((skillCommand.usesPersonalCardSelection || prefs.selectedBattleConfig.cardSwapDetection) &&
+                (prefs.useRootForScreenshots || prefs.useShizuku)
+            ) {
                 throw BattleExitException(ExitReason.StrictCardRequiresAccessibility)
             }
             loop()
@@ -201,6 +205,34 @@ class AutoBattle @Inject constructor(
 
         // Loop through SCREENS until a Validator returns true
         while (true) {
+            if (servantTracker.awaitingNpTransformation) {
+                servantTracker.checkNpTransformationTimeout()
+                val next = useSameSnapIn {
+                    when {
+                        battle.isIdle() -> 1
+
+                        isInResult() || isInBondScreen() || isInDropsScreen() ||
+                            isInQuestRewardScreen() || isRepeatScreen() -> 2
+
+                        else -> 0
+                    }
+                }
+                when (next) {
+                    1 -> {
+                        storySkipPossible = false
+                        isInBattle = true
+                        battle.performBattle()
+                        continue
+                    }
+
+                    2 -> servantTracker.abandonNpTransformation()
+
+                    else -> {
+                        0.5.seconds.wait()
+                        continue
+                    }
+                }
+            }
             val actor = useSameSnapIn {
                 screens
                     .asSequence()

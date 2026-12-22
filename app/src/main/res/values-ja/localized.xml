@@ -709,4 +709,33 @@ Shizukuアプリでサービスを開始してください。
     <string name="fga_po_copy_saved">保存済みコマンドをコピー</string>
     <string name="fga_po_clipboard_no_text">クリップボードにテキストがありません。</string>
     <string name="fga_po_repair_command">無効なコマンドです。保存済みの内容を失わないよう、テキストで修正してください。</string>
+
+    <!-- FGA-PO: local card-change template and NP transformation -->
+    <string name="fga_po_swap_enable">日本版カード変化アイコン検出（試験機能）</string>
+    <string name="fga_po_swap_summary">この周回設定だけで有効にします。端末内の画像を使用し、初期値はオフです。確実な照合時のみ表示上Buster/Quickを実効Artsと扱います。画面キャプチャ・ユーザー補助のみ使用し、画像不足や曖昧な認識時はカードを選ばず停止します。</string>
+    <string name="fga_po_swap_template_stored">端末内に画像を保存済みです。実際のゲーム画面での認識は未検証です。</string>
+    <string name="fga_po_swap_template_missing">端末内の画像がありません。検出を有効にすると推測せず停止します。</string>
+    <string name="fga_po_swap_import">日本版アイコンの端末内PNGを選択・置換</string>
+    <string name="fga_po_swap_remove">全周回設定共通の端末内画像を削除</string>
+    <string name="fga_po_swap_imported">端末内に画像を取り込みました。実際の認識は別途確認が必要です。</string>
+    <string name="fga_po_swap_removed">端末内の画像を削除しました。</string>
+    <string name="fga_po_swap_import_failed">画像は置換されていないか、使用できません。720pの透過背景・不透明な模様のある8ビットRGBA PNG（8〜136×8〜120ピクセル、512KiB以下）を選択してください。</string>
+    <string name="fga_po_swap_unverified">カード変化を確実に確認できませんでした。日本版の画面・有効な端末内アイコン画像・画面キャプチャとユーザー補助を使用してください。カードは選択していません。</string>
+    <string name="fga_po_np_transform_help">宝具変身の確認：4^1 は場の1番が元編成1番のサーヴァントとして宝具変身する指定です。場の2番・3番は5・6で指定します。宝具後の対象を確認できない場合は停止します。この指定はテキストで編集します。</string>
+    <string name="fga_po_np_unverified">%1$s の宝具変身を確認できませんでした。変身後の対象を推測せず停止しました。</string>
+
+    <!-- FGA-PO: paired local NP form portraits -->
+    <string name="fga_po_np_pair_title">宝具変身前後の顔画像（端末内・試験機能）</string>
+    <string name="fga_po_np_pair_help">元編成の位置1〜6を選び、720p照合サイズで20×40ピクセルの別々の不透明PNGを変身前後で指定します。端末内の画像は周回設定共通でエクスポートされません。実際の識別は実行時に照合します。</string>
+    <string name="fga_po_np_pair_stored">この元編成位置の前後画像を保存済みです。</string>
+    <string name="fga_po_np_pair_missing">この元編成位置の前後画像がありません。</string>
+    <string name="fga_po_np_pair_before">変身前の画像を選択</string>
+    <string name="fga_po_np_pair_before_ready">変身前の画像選択済み・置換</string>
+    <string name="fga_po_np_pair_after">変身後の画像を選択</string>
+    <string name="fga_po_np_pair_after_ready">変身後の画像選択済み・置換</string>
+    <string name="fga_po_np_pair_save">検証した前後画像を保存</string>
+    <string name="fga_po_np_pair_saved">前後画像を端末内に保存しました。</string>
+    <string name="fga_po_np_pair_remove">選択位置の保存済み前後画像を削除</string>
+    <string name="fga_po_np_pair_removed">保存済み前後画像を削除しました。</string>
+    <string name="fga_po_np_pair_invalid">前後画像を保存できません。模様があり互いに異なる不透明な20×40 PNG（各64KiB以下）を指定してください。不正な取り込みで既存画像を置換しません。</string>
 </resources>

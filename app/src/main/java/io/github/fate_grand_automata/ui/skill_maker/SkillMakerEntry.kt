@@ -63,7 +63,8 @@ sealed class SkillMakerEntry {
 
                     cardsBeforeNP + action.nps.joinToString("") {
                         it.autoSkillCode.toString()
-                    } + action.servantColors?.toString().orEmpty()
+                    } + action.servantColors?.toString().orEmpty() +
+                        action.npTransformOwner?.let { "^${it.position}" }.orEmpty()
                 }
             }
 

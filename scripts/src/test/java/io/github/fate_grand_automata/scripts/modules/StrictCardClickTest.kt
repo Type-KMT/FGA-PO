@@ -11,6 +11,7 @@ import io.github.fate_grand_automata.scripts.models.ParsedCard
 import io.github.fate_grand_automata.scripts.models.ServantColorPriority
 import io.github.fate_grand_automata.scripts.models.StrictCardOrder
 import io.github.fate_grand_automata.scripts.models.TeamSlot
+import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.mockk.every
 import io.mockk.mockk
@@ -31,6 +32,8 @@ class StrictCardClickTest {
         every { prefs } returns this@StrictCardClickTest.prefs
     }
     private val caster = mockk<Caster>(relaxed = true)
+    private val battleConfig = mockk<IBattleConfig>()
+
     // Strict mode must not consult legacy priority, NP spam or rearrangement. Non-relaxed dependencies catch it.
     private val card = Card(
         api = api,
@@ -40,7 +43,7 @@ class StrictCardClickTest {
         caster = caster,
         parser = mockk(),
         priority = mockk(),
-        battleConfig = mockk(),
+        battleConfig = battleConfig,
     )
     private val hand = listOf(
         ParsedCard(CommandCard.Face.A, TeamSlot.B, FieldSlot.B, CardTypeEnum.Quick),
@@ -76,6 +79,23 @@ class StrictCardClickTest {
         val preference = NPUsage(emptySet(), 0, servantColors = ServantColorPriority.parse("~1qab"))
         assertIs<AutoBattle.ExitReason.StrictCardRequiresAccessibility>(
             assertFailsWith<AutoBattle.BattleExitException> { card.clickCommandCards(hand, preference) }.reason,
+        )
+        verify(exactly = 0) { caster.use(any<CommandCard.Face>()) }
+        verify(exactly = 0) { caster.use(any<CommandCard.NP>()) }
+    }
+
+    @Test
+    fun cardSwapDetectionBlocksPrivilegedModesBeforeFirstTap() {
+        every { battleConfig.cardSwapDetection } returns true
+        val ordinary = NPUsage(emptySet(), 0)
+        every { prefs.useRootForScreenshots } returns true
+        assertIs<AutoBattle.ExitReason.StrictCardRequiresAccessibility>(
+            assertFailsWith<AutoBattle.BattleExitException> { card.clickCommandCards(hand, ordinary) }.reason,
+        )
+        every { prefs.useRootForScreenshots } returns false
+        every { prefs.useShizuku } returns true
+        assertIs<AutoBattle.ExitReason.StrictCardRequiresAccessibility>(
+            assertFailsWith<AutoBattle.BattleExitException> { card.clickCommandCards(hand, ordinary) }.reason,
         )
         verify(exactly = 0) { caster.use(any<CommandCard.Face>()) }
         verify(exactly = 0) { caster.use(any<CommandCard.NP>()) }

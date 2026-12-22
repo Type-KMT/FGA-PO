@@ -5,9 +5,18 @@ data class NPUsage(
     val cardsBeforeNP: Int,
     val strictCards: StrictCardOrder? = null,
     val servantColors: ServantColorPriority? = null,
+    val npTransformOwner: TeamSlot? = null,
 ) {
     init {
         require(strictCards == null || (nps.isEmpty() && cardsBeforeNP == 0 && servantColors == null))
+        require(
+            npTransformOwner == null ||
+                (
+                    npTransformOwner in TeamSlot.list && nps.size == 1 &&
+                        strictCards == null && servantColors == null &&
+                        cardsBeforeNP in 0..2
+                    ),
+        )
     }
 
     companion object {

@@ -69,6 +69,8 @@ class Battle @Inject constructor(
 
     fun performBattle() {
         prefs.waitBeforeTurn.wait()
+        // Certify the declared NP form first, before any next-turn targeting or skills.
+        servantTracker.resolvePendingNpTransformation()
 
         onTurnStarted()
 
@@ -80,9 +82,13 @@ class Battle @Inject constructor(
 
         val npUsage = autoSkill.execute(state.stage, state.turn)
         skillSpam.spamSkills()
+        servantTracker.prepareNpTransformation(npUsage)
 
         val cards = if (npUsage.strictCards != null) {
             clickAttack(strictOwner = npUsage.strictCards.owner != null, strictColors = true)
+        } else if (npUsage.npTransformOwner != null) {
+            // No automatic shuffle may intervene between the recorded roster and the declared NP.
+            clickAttack(strictOwner = true)
         } else {
             val ownerCheck = npUsage.servantColors != null
             clickAttack(strictOwner = ownerCheck).takeUnless { shouldShuffle(it, npUsage) }

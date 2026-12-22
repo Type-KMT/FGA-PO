@@ -66,6 +66,7 @@ fun SkillMakerUI(vm: SkillMakerViewModel, exit: () -> Unit) {
     val invalidCommandMessage = stringResource(R.string.battle_config_cmd_invalid)
     val strictSyntaxHelp = stringResource(R.string.fga_po_strict_syntax_help)
     val servantColorHelp = stringResource(R.string.fga_po_servant_color_help)
+    val transformationHelp = stringResource(R.string.fga_po_np_transform_help)
 
     saveError?.let { message ->
         AlertDialog(
@@ -155,6 +156,7 @@ fun SkillMakerUI(vm: SkillMakerViewModel, exit: () -> Unit) {
                                 val help = buildString {
                                     if ('&' in command) append("\n$strictSyntaxHelp")
                                     if ('~' in command) append("\n$servantColorHelp")
+                                    if ('^' in command) append("\n$transformationHelp")
                                 }
                                 saveError = invalidCommandMessage.format(reason) + help
                             }

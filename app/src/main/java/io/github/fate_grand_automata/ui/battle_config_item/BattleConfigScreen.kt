@@ -365,11 +365,17 @@ private fun CommandCard(
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     ) {
-        SkillCommandGroup(
-            config = config,
-            vm = vm,
-            openSkillMaker = { navigate(BattleConfigDestination.SkillMaker) },
-        )
+        Column {
+            SkillCommandGroup(
+                config = config,
+                vm = vm,
+                openSkillMaker = { navigate(BattleConfigDestination.SkillMaker) },
+            )
+            HorizontalDivider()
+            CardSwapSettings(config)
+            HorizontalDivider()
+            NpFormTemplateSettings()
+        }
     }
 }
 

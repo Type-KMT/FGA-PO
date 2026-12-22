@@ -6,10 +6,18 @@ sealed class AutoSkillAction {
         val cardsBeforeNP: Int,
         val strictCards: StrictCardOrder? = null,
         val servantColors: ServantColorPriority? = null,
+        val npTransformOwner: TeamSlot? = null,
     ) : AutoSkillAction() {
         init {
             require(cardsBeforeNP in 0..2) { "Only 0, 1 or 2 cards can be used before NP" }
             require(strictCards == null || (nps.isEmpty() && cardsBeforeNP == 0 && servantColors == null))
+            require(
+                npTransformOwner == null ||
+                    (
+                        npTransformOwner in TeamSlot.list && nps.size == 1 &&
+                            strictCards == null && servantColors == null
+                        ),
+            )
         }
 
         operator fun plus(other: Atk): Atk {
@@ -17,6 +25,7 @@ sealed class AutoSkillAction {
                 "Strict order cannot be combined with another attack"
             }
             require(servantColors == null || other.servantColors == null) { "Duplicate servant color priority" }
+            require(npTransformOwner == null && other.npTransformOwner == null) { "NP transformation must be terminal" }
             return Atk(
                 nps + other.nps,
                 cardsBeforeNP + other.cardsBeforeNP,
@@ -24,7 +33,7 @@ sealed class AutoSkillAction {
             )
         }
 
-        fun toNPUsage() = NPUsage(nps, cardsBeforeNP, strictCards, servantColors)
+        fun toNPUsage() = NPUsage(nps, cardsBeforeNP, strictCards, servantColors, npTransformOwner)
 
         companion object {
             fun noOp() = Atk(emptySet(), 0)

@@ -18,7 +18,11 @@ class AutoSkillCommand private constructor(val stages: List<List<List<AutoSkillA
         wave.any { turn -> turn.any { it is AutoSkillAction.Atk && it.servantColors != null } }
     }
 
-    val usesPersonalCardSelection get() = usesStrictCards || usesServantColors
+    val usesNpTransformation: Boolean get() = stages.any { wave ->
+        wave.any { turn -> turn.any { it is AutoSkillAction.Atk && it.npTransformOwner != null } }
+    }
+
+    val usesPersonalCardSelection get() = usesStrictCards || usesServantColors || usesNpTransformation
 
     operator fun get(stage: Int, turn: Int): List<AutoSkillAction> {
         if (stage < stages.size) {
@@ -229,6 +233,26 @@ class AutoSkillCommand private constructor(val stages: List<List<List<AutoSkillA
                         val actions = mutableListOf<AutoSkillAction>()
 
                         while (queue.isNotEmpty()) {
+                            if (queue.peek() == '^') {
+                                try {
+                                    queue.remove()
+                                    val owner = TeamSlot.list[queue.remove().digitToInt() - 1]
+                                    require(queue.isEmpty()) { "NP transformation must be terminal" }
+                                    val attack = actions.lastOrNull() as? AutoSkillAction.Atk
+                                    require(
+                                        attack != null && attack.nps.size == 1 &&
+                                            attack.strictCards == null && attack.servantColors == null &&
+                                            actions.filterIsInstance<AutoSkillAction.Atk>()
+                                                .count { it != AutoSkillAction.Atk.noOp() } == 1,
+                                    ) { "NP transformation requires exactly one preceding NP" }
+                                    actions[actions.lastIndex] = attack.copy(npTransformOwner = owner)
+                                    continue
+                                } catch (e: Exception) {
+                                    throw AutoBattle.BattleExitException(
+                                        AutoBattle.ExitReason.SkillCommandParseError(e),
+                                    )
+                                }
+                            }
                             val action = parseAction(queue)
 
                             if (action is AutoSkillAction.Atk && action.strictCards != null) {

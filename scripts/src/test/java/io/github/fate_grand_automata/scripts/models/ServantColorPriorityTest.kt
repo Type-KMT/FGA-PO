@@ -25,8 +25,11 @@ class ServantColorPriorityTest {
         val chosen = sorter.sort(cards, 0, false, ServantColorPriority.parse("~1qab2abq"))
         assertEquals(
             listOf(
-                CommandCard.Face.C, CommandCard.Face.B, CommandCard.Face.A,
-                CommandCard.Face.D, CommandCard.Face.E,
+                CommandCard.Face.C,
+                CommandCard.Face.B,
+                CommandCard.Face.A,
+                CommandCard.Face.D,
+                CommandCard.Face.E,
             ),
             chosen.map { it.card },
         )
@@ -38,8 +41,11 @@ class ServantColorPriorityTest {
         val chosen = sorter.sort(changed, 0, false, ServantColorPriority.parse("~1qab2abq"))
         assertEquals(
             listOf(
-                CommandCard.Face.C, CommandCard.Face.A, CommandCard.Face.D,
-                CommandCard.Face.E, CommandCard.Face.B,
+                CommandCard.Face.C,
+                CommandCard.Face.A,
+                CommandCard.Face.D,
+                CommandCard.Face.E,
+                CommandCard.Face.B,
             ),
             chosen.map { it.card },
         )
@@ -59,8 +65,11 @@ class ServantColorPriorityTest {
     fun ordinaryOrderingIsUnchangedWithNoPreference() {
         assertEquals(
             listOf(
-                CommandCard.Face.C, CommandCard.Face.A, CommandCard.Face.E,
-                CommandCard.Face.D, CommandCard.Face.B,
+                CommandCard.Face.C,
+                CommandCard.Face.A,
+                CommandCard.Face.E,
+                CommandCard.Face.D,
+                CommandCard.Face.B,
             ),
             sorter.sort(cards, 0, false).map { it.card },
         )

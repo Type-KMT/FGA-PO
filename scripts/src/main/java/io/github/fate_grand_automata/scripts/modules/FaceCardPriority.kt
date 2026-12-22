@@ -62,12 +62,11 @@ class FaceCardPriority @Inject constructor(
         stage: Int,
         useServantPriority: Boolean,
         servantColors: ServantColorPriority? = null,
-    ): List<ParsedCard> =
-        if (servantColors != null) {
-            applyServantPriority(cards, stage, servantColors).distinctBy { it.card }
-        } else if (useServantPriority) {
-            applyServantPriority(cards, stage, null)
-        } else {
-            applyCardPriority(cards, stage)
-        }
+    ): List<ParsedCard> = if (servantColors != null) {
+        applyServantPriority(cards, stage, servantColors).distinctBy { it.card }
+    } else if (useServantPriority) {
+        applyServantPriority(cards, stage, null)
+    } else {
+        applyCardPriority(cards, stage)
+    }
 }

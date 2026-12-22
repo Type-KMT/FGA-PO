@@ -90,6 +90,10 @@ private fun AutoBattle.ExitReason.text(): String = when (this) {
         cause?.message.orEmpty(),
     )
 
+    AutoBattle.ExitReason.CardSwapTemplateUnavailable -> stringResource(R.string.fga_po_swap_unverified)
+
+    is AutoBattle.ExitReason.NpTransformationUnverified -> stringResource(R.string.fga_po_np_unverified, expected)
+
     is AutoBattle.ExitReason.StrictCardSelectionFailed -> stringResource(R.string.fga_po_strict_failure, order)
 
     AutoBattle.ExitReason.StrictCardRequiresAccessibility -> stringResource(
