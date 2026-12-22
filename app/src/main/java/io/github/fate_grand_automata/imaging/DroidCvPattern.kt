@@ -1,19 +1,15 @@
 package io.github.fate_grand_automata.imaging
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.core.graphics.createBitmap
-import io.github.fate_grand_automata.scripts.models.NpFormTemplatePng
 import io.github.lib_automata.Match
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
 import io.github.lib_automata.Size
-import org.opencv.android.Utils
 import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.MatOfByte
-import org.opencv.core.MatOfDouble
 import org.opencv.core.MatOfPoint
 import org.opencv.core.Point
 import org.opencv.core.Rect
@@ -31,8 +27,8 @@ class DroidCvPattern(
     private val ownsMat: Boolean = true,
     override var tag: String = "",
 ) : Pattern {
-    companion object {
-        private fun makeMat(stream: InputStream, isColor: Boolean): Mat {
+    private companion object {
+        fun makeMat(stream: InputStream, isColor: Boolean): Mat {
             val byteArray = stream.readBytes()
 
             return MatOfByte(*byteArray).use {
@@ -41,47 +37,6 @@ class DroidCvPattern(
                     if (isColor) Imgcodecs.IMREAD_COLOR else Imgcodecs.IMREAD_GRAYSCALE,
                 )
             }
-        }
-
-        /** Reject incomplete, transparent or uninformative user-selected portrait crops. */
-        fun npFormTemplate(bytes: ByteArray): DroidCvPattern {
-            require(NpFormTemplatePng.isAllowed(bytes))
-            // Keep owner input out of OpenCV's bundled PNG decoder, including pairs from older versions.
-            // Only a bounded platform-decoded raster crosses into OpenCV.
-            val options = BitmapFactory.Options().apply {
-                inScaled = false
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            }
-            val bitmap = requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options))
-            val gray = Mat()
-            try {
-                bitmap.use { decoded ->
-                    require(decoded.width == 20 && decoded.height == 40 && options.outMimeType == "image/png")
-                    Mat().use { rgba ->
-                        Utils.bitmapToMat(decoded, rgba)
-                        Mat().use { alpha ->
-                            Core.extractChannel(rgba, alpha, 3)
-                            require(Core.minMaxLoc(alpha).minVal == 255.0)
-                        }
-                        Imgproc.cvtColor(rgba, gray, Imgproc.COLOR_RGBA2GRAY)
-                    }
-                }
-                MatOfDouble().use { mean ->
-                    MatOfDouble().use { deviation ->
-                        Core.meanStdDev(gray, mean, deviation)
-                        require(deviation.toArray().firstOrNull()?.let { it.isFinite() && it >= 5.0 } == true)
-                    }
-                }
-                return DroidCvPattern(gray, tag = "LocalNpForm")
-            } catch (error: Throwable) {
-                gray.release()
-                throw error
-            }
-        }
-
-        /** A distinct file must also have a distinct grayscale image. */
-        fun validateNpFormPair(before: DroidCvPattern, after: DroidCvPattern) {
-            require(Core.norm(before.mat, after.mat, Core.NORM_L1) > 0.0)
         }
     }
 

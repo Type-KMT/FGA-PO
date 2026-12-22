@@ -97,26 +97,12 @@ class AutoBattle @Inject constructor(
 
     private var isQuestClose = false
 
-    // Supplied by the launcher's unchecked-by-default, in-memory confirmation. Never restored from config.
-    private var confirmedNpConfigId: String? = null
-
-    fun confirmCurrentNpLineup(configId: String) {
-        confirmedNpConfigId = configId
-    }
-
     override fun script(): Nothing {
         try {
             if (skillCommand.usesPersonalCardSelection &&
                 (prefs.useRootForScreenshots || prefs.useShizuku)
             ) {
                 throw BattleExitException(ExitReason.StrictCardRequiresAccessibility)
-            }
-            val confirmed = confirmedNpConfigId
-            confirmedNpConfigId = null
-            if (confirmed != null && skillCommand.usesNpTransformation && prefs.gameServer is GameServer.Jp &&
-                confirmed == prefs.selectedBattleConfig.id && useSameSnapIn { battle.isIdle() }
-            ) {
-                servantTracker.confirmCurrentNpLineup()
             }
             loop()
         } catch (e: BattleExitException) {
@@ -197,7 +183,7 @@ class AutoBattle @Inject constructor(
                 battle.performBattle()
             },
             { isInMenu() } to { menu() },
-            { isStartingNp() } to { skipNp() },
+            { !servantTracker.awaitingNp && isStartingNp() } to { skipNp() },
             { isInBondScreen() } to { handleBondScreen() },
             { isInResult() } to { result() },
             { isInDropsScreen() } to { dropScreen() },
@@ -211,41 +197,22 @@ class AutoBattle @Inject constructor(
             { isFriendRequestScreen() } to { skipFriendRequestScreen() },
             { isBond10CEReward() } to { bond10CEReward() },
             { isCeRewardDetails() } to { ceRewardDetails() },
-            { isDeathAnimation() } to { locations.battle.battleSafeMiddleOfScreenClick.click() },
+            {
+                isDeathAnimation().also { death ->
+                    // Inspect the same cached frame as the validator, before a reserve can enter.
+                    if (death && servantTracker.awaitingNp) servantTracker.notePossibleNpDeparture()
+                }
+            } to {
+                if (!servantTracker.awaitingNp) locations.battle.battleSafeMiddleOfScreenClick.click()
+            },
             { isRankUp() } to { locations.middleOfScreenClick.click() },
-            { isBetweenWaves() } to { locations.battle.battleSafeMiddleOfScreenClick.click() },
+            { !servantTracker.awaitingNp && isBetweenWaves() } to
+                { locations.battle.battleSafeMiddleOfScreenClick.click() },
         )
 
         // Loop through SCREENS until a Validator returns true
         while (true) {
-            if (servantTracker.awaitingNpTransformation) {
-                servantTracker.checkNpTransformationTimeout()
-                val next = useSameSnapIn {
-                    when {
-                        battle.isIdle() -> 1
-
-                        isInResult() || isInBondScreen() || isInDropsScreen() ||
-                            isInQuestRewardScreen() || isRepeatScreen() -> 2
-
-                        else -> 0
-                    }
-                }
-                when (next) {
-                    1 -> {
-                        storySkipPossible = false
-                        isInBattle = true
-                        battle.performBattle()
-                        continue
-                    }
-
-                    2 -> servantTracker.abandonNpTransformation()
-
-                    else -> {
-                        0.5.seconds.wait()
-                        continue
-                    }
-                }
-            }
+            servantTracker.checkNpTransformationTimeout()
             val actor = useSameSnapIn {
                 screens
                     .asSequence()
@@ -362,7 +329,7 @@ class AutoBattle @Inject constructor(
      * Clicks through the reward screens.
      */
     private fun result() {
-        servantTracker.expireNpLineupConfirmation()
+        servantTracker.abandonNpTransformation()
         isInBattle = false
         locations.resultClick.click(
             times = if (prefs.screenshotBond) 5 else 15,
@@ -373,6 +340,7 @@ class AutoBattle @Inject constructor(
     private fun isInDropsScreen() = images[Images.MatRewards] in locations.resultMatRewardsRegion
 
     private fun dropScreen() {
+        servantTracker.abandonNpTransformation()
         canScreenshotBondCE = false
 
         ceDropsTracker.lookForCEDrops()
@@ -408,6 +376,7 @@ class AutoBattle @Inject constructor(
     private fun isRepeatScreen() = findRepeatButton() != null
 
     private fun repeatQuest() {
+        servantTracker.abandonNpTransformation()
         // Needed to show we don't need to enter the "StartQuest" function
         isContinuing = true
         storySkipPossible = false
@@ -444,6 +413,7 @@ class AutoBattle @Inject constructor(
      * Handles the quest rewards screen.
      */
     private fun questReward() {
+        servantTracker.abandonNpTransformation()
         if (prefs.stopOnFirstClearRewards) {
             // Count the current run
             state.nextRun()
@@ -456,7 +426,7 @@ class AutoBattle @Inject constructor(
 
     // Selections Support option
     private fun support() {
-        servantTracker.expireNpLineupConfirmation()
+        servantTracker.abandonNpTransformation()
         canScreenshotBondCE = false
 
         support.selectSupport()

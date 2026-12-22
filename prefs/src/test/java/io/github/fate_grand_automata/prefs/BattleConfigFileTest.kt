@@ -31,7 +31,7 @@ class BattleConfigFileTest {
 
     @Test
     fun `personal card commands retain their exact text and other preferences`() {
-        val command = "&2QAB,&bbb,#,4~1qab2ABQ,&1bqa"
+        val command = "&2QAB,&bbb,#,4~1qab2ABQ,&1bqa,#,4^1,&1qab"
         val decoded = roundTrip(
             mapOf(
                 "autoskill_name" to "Test config",

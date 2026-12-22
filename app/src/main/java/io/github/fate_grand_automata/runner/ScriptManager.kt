@@ -527,15 +527,7 @@ class ScriptManager @Inject constructor(
             delay(500.milliseconds)
             runEntryPoint(
                 screenshotService = screenshotService,
-                entryPointProvider = {
-                    getEntryPoint(hiltEntryPoint).also { point ->
-                        if (point is AutoBattle && resp is ScriptLauncherResponse.Battle &&
-                            resp.confirmedNpCommand == preferences.selectedBattleConfig.skillCommand
-                        ) {
-                            resp.confirmedNpConfigId?.let(point::confirmCurrentNpLineup)
-                        }
-                    }
-                },
+                entryPointProvider = { getEntryPoint(hiltEntryPoint) },
             )
         }
 

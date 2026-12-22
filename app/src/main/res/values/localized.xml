@@ -696,23 +696,8 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="fga_po_repair_command">Invalid command. Edit its text to repair it without losing the saved command.</string>
 
     <!-- FGA-PO: NP transformation -->
-    <string name="fga_po_np_transform_help">NP transformation check: 4^1 means the NP of field position 1 must transform the original party member 1; replace 4 with 5 or 6 for field position 2 or 3. If the expected post-NP identity is not verified, the script stops. Edit this marker as text.</string>
-    <string name="fga_po_np_unverified">Cannot verify NP transformation for %1$s. The script stopped rather than guessing the new identity.</string>
+    <string name="fga_po_np_transform_help">4^1 uses the NP at field position 1 for the transforming servant originally in party position 1. Use 5 or 6 for field position 2 or 3. On the next turn, &amp;1qab selects that member’s Quick, Arts and Buster cards in order.</string>
+    <string name="fga_po_np_unverified">Could not identify the party member for the transforming NP (%1$s). Check the original party position and which field position uses the NP.</string>
 
     <!-- FGA-PO: paired local NP form portraits -->
-    <string name="fga_po_np_pair_title">NP transformation portraits (local, experimental)</string>
-    <string name="fga_po_np_pair_help">Select the original party position. Choose a local battle screenshot from before and after the NP (Attack button visible). Confirm both previews before saving. Only the matching crops are stored locally; neither screenshots nor portraits are included in exports.</string>
-    <string name="fga_po_np_unique_lineup">This battle only: I am on the first battle screen. Original position(s) %1$s are my own servants. No other member, including reserves and the borrowed support, has the same face as either form. Leave unchecked if unsure.</string>
-    <string name="fga_po_np_pair_field">Position on the field in both screenshots (left = 1)</string>
-    <string name="fga_po_np_pair_stored">Both portraits stored for this party position.</string>
-    <string name="fga_po_np_pair_missing">No portrait pair stored for this party position.</string>
-    <string name="fga_po_np_pair_before">Select before-transformation portrait</string>
-    <string name="fga_po_np_pair_before_ready">Before portrait selected; replace</string>
-    <string name="fga_po_np_pair_after">Select after-transformation portrait</string>
-    <string name="fga_po_np_pair_after_ready">After portrait selected; replace</string>
-    <string name="fga_po_np_pair_save">Confirm both portraits and save</string>
-    <string name="fga_po_np_pair_saved">Both portraits saved locally.</string>
-    <string name="fga_po_np_pair_remove">Remove stored pair for selected position</string>
-    <string name="fga_po_np_pair_removed">Stored pair removed.</string>
-    <string name="fga_po_np_pair_invalid">Could not verify this portrait or pair. Use two different full landscape battle screenshots (PNG or JPEG), check the field position, and choose again. An invalid selection does not replace a saved pair.</string>
 </resources>

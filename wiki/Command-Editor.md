@@ -314,42 +314,31 @@ in Quick → Arts → Buster order. NP positions 2 and 3 use `5` and `6`. Do not
 the transforming NP and strict order on the same turn. Cards that are absent, unreadable,
 or not positively attributed to the selected owner are not replaced with guessed cards.
 
-### Local portrait pairing
+### Set up once, then start normally
 
-1. Pick the **original party position** and the **on-screen field position** (1 = left).
-2. Select a stable landscape battle screenshot once **before** the NP and once **after**,
-   with **Attack** visible. Use the same character, ascension and field position in both;
-   do not choose the card-selection screen. PNG and JPEG are supported. No manual crop,
-   transparency or 720p conversion is needed.
-3. Check that the two previews depict the intended forms. **Confirm both portraits and save.**
-   Invalid images or a cancelled selection do not replace a saved pair. The full images
-   are not saved by the app. Only a pair of small matching crops is stored on this device,
-   shared by the battle configs, outside backups and config exports.
+Example: Aoko starts in original party position 1 and uses the NP at field position 1.
+In the battle config’s text command editor enter the following two turns, then save:
 
-If the support badge is not visible, the optional launcher confirmation is for this battle
-only. From its first idle screen, confirm only if the listed original members belong to you
-and no other party member (including reserves or borrowed support) has either matching face.
-If unsure, leave it off. It is not a stored exception or a substitute for live portrait
-and lineup verification; do not expect it to authorize a second run or an Order Change.
+```text
+4^1,&1qab
+```
 
-Unsupported framing (e.g. overlays, unsupported window insets), weak matches or ambiguous
-identities must stop rather than turn a new face into a known owner. Use the approved
-MediaProjection + Accessibility route only. Private reference screenshots are not bundled.
+The comma means **next turn in the same wave**. If the NP turn clears wave 1, use
+`4^1,#,&1qab` for QAB on the first turn of wave 2. For either example, turn off
+other servants’ automatic NPs for the transformation wave; only Aoko’s NP may be selected on that turn.
+
+Start the usual battle run. On the next stable battle screen FGA re-reads the changed
+form in the same party slot. This works the same for an owned or a borrowed member; no
+screenshots to register and no special confirmation at the start of each quest.
+The command does not predict card colors during the NP turn. If a replacement, an
+ambiguous match or a missing Q/A/B prevents strict selection, the run stops instead
+of using another member’s cards. Old locally registered images are neither opened,
+deleted nor exported by the new command. Use MediaProjection + Accessibility as before.
 
 ### 日本語：青子の宝具変身
 
-通常はQ1・A2・B2、スーパー青子はQ1・A3・B1。交換マークが付いたBだけが変身後にAになります。
-現在B表示のカードはB、A表示はAです。Qは変化しません。交換アイコンを登録する必要はありません。
+1. 周回設定でコマンドのテキスト編集を開きます。青子が元編成1番かつ現在の前衛1番なら、宝具を使うターンを `4^1`、次のターンを `&1qab` と指定して保存します。同じウェーブの次のターンなら `4^1,&1qab`、宝具のターンで第1ウェーブを突破し第2ウェーブの初手でQABを選ぶなら `4^1,#,&1qab` です。変身ターンの宝具は青子だけにするので、そのウェーブでは他のメンバーの宝具のリピート設定を「なし」にしてください。
+2. いつもどおり周回を開始します。前衛2番・3番の宝具なら `5`・`6`、`^` と `&` の直後は**元の編成番号**です。画像登録や周回ごとの確認は不要で、借りたサーヴァントも対象です。
+3. 次の安定した戦闘画面でFGAが変身後の姿を読み直し、指定したサーヴァントのQ→A→Bだけを選びます。対象の入れ替わりや読み違いを区別できないとき、または必要なカードがないときは、別のカードを押さず停止します。
 
-元編成1番の青子が前衛1番なら、宝具のターンに `4^1`、次のターンに `&1qab` と指定します。
-同じターンの変身後の色を先読みしません。本人のQ・A・Bのどれかが足りない場合や、本人と
-確認できない場合は代用しません。
-
-周回設定のコマンド欄で、元編成の番号と画像内の前衛位置（左が1番）を選びます。
-変身前・変身後の待機画面全体（Attackボタンが見える状態）を1枚ずつ選択し、
-プレビューが目的の本人・形態であることを確認して保存してください。手動の切り抜きや透過加工は不要です。
-顔の照合用画像だけを端末内に保存します。元画像も照合用画像も、設定のエクスポート・バックアップには含めません。
-
-サポート表示が見えない場合の任意チェックは、その戦闘の最初の待機画面から開始するときだけです。
-対象が自分のサーヴァントで、控え・借用サポートを含む全員に同じ顔の別個体がいないことを
-本人が確かめた場合だけチェックします。別の戦闘・交代後へ持ち越す許可ではなく、実行時の照合は省略しません。
+通常青子はQ1・A2・B2、スーパー青子はQ1・A3・B1。交換マークが付いていても、今B表示ならB、今A表示ならAです。Qは変化しません。変身宝具と同じターンの将来の色は先読みしません。

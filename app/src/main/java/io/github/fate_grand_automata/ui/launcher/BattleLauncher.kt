@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -38,14 +37,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.RefillResourceEnum
-import io.github.fate_grand_automata.scripts.models.AutoSkillAction
-import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.ui.Stepper
 import io.github.fate_grand_automata.ui.scrollbar
@@ -74,22 +70,6 @@ fun battleLauncher(prefs: IPreferences, modifier: Modifier = Modifier): ScriptLa
     val configNames = remember(configs) { configs.map { it.name } }
 
     var selectedConfigIndex by remember { mutableIntStateOf(configs.indexOf(prefs.selectedBattleConfig)) }
-
-    val selectedConfig = configs.getOrNull(selectedConfigIndex)
-    val commandText = selectedConfig?.skillCommand
-    val transformPositions = remember(commandText, prefs.gameServer) {
-        if (commandText != null && '^' in commandText && prefs.gameServer is GameServer.Jp) {
-            runCatching {
-                AutoSkillCommand.parse(commandText).stages.flatten().flatten()
-                    .filterIsInstance<AutoSkillAction.Atk>()
-                    .mapNotNull { it.npTransformOwner?.position }.distinct().sorted()
-            }.getOrDefault(emptyList())
-        } else {
-            emptyList()
-        }
-    }
-    // Deliberately not saveable. Changing configs, commands or recreating the launcher revokes it.
-    var confirmedUnique by remember(selectedConfig?.id, commandText) { mutableStateOf(false) }
 
     val perServerConfigPref by remember {
         mutableStateOf(
@@ -240,26 +220,6 @@ fun battleLauncher(prefs: IPreferences, modifier: Modifier = Modifier): ScriptLa
                 .padding(start = 5.dp),
             state = mainConfigState,
         ) {
-            if (transformPositions.isNotEmpty()) {
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .toggleable(
-                                value = confirmedUnique,
-                                role = Role.Checkbox,
-                                onValueChange = { confirmedUnique = it },
-                            )
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(checked = confirmedUnique, onCheckedChange = null)
-                        Text(
-                            stringResource(R.string.fga_po_np_unique_lineup, transformPositions.joinToString(", ")),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-            }
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -422,11 +382,7 @@ fun battleLauncher(prefs: IPreferences, modifier: Modifier = Modifier): ScriptLa
     return ScriptLauncherResponseBuilder(
         canBuild = { selectedConfigIndex != -1 },
         build = {
-            if (confirmedUnique && transformPositions.isNotEmpty()) {
-                ScriptLauncherResponse.Battle(selectedConfig?.id, commandText)
-            } else {
-                ScriptLauncherResponse.Battle()
-            }
+            ScriptLauncherResponse.Battle
         },
     )
 }

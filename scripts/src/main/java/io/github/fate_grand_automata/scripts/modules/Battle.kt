@@ -34,7 +34,7 @@ class Battle @Inject constructor(
     }
 
     fun resetState() {
-        servantTracker.expireNpLineupConfirmation()
+        servantTracker.abandonNpTransformation()
         // Don't increment no. of runs if we're just clicking on quest again and again
         // This can happen due to lags introduced during some events
         if (state.stage != -1) {
@@ -70,7 +70,7 @@ class Battle @Inject constructor(
 
     fun performBattle() {
         prefs.waitBeforeTurn.wait()
-        // Certify the declared NP form first, before any next-turn targeting or skills.
+        // Refresh the marked member first, before next-turn skills and ordinary replacement checks.
         servantTracker.resolvePendingNpTransformation()
 
         onTurnStarted()
