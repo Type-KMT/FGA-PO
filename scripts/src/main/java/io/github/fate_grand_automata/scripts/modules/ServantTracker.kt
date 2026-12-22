@@ -4,6 +4,7 @@ import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
+import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
 import io.github.fate_grand_automata.scripts.models.CommandCard
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.OrderChangeMember
@@ -18,13 +19,19 @@ import kotlin.collections.mapValues
 import kotlin.time.Duration.Companion.milliseconds
 
 @ScriptScope
-class ServantTracker @Inject constructor(api: IFgoAutomataApi, private val battleConfig: IBattleConfig) :
+class ServantTracker @Inject constructor(
+    api: IFgoAutomataApi,
+    private val battleConfig: IBattleConfig,
+    private val skillCommand: AutoSkillCommand,
+) :
     IFgoAutomataApi by api,
     AutoCloseable {
 
     private val servantQueue = mutableListOf<TeamSlot>()
     private val _deployed = mutableMapOf<FieldSlot, TeamSlot>()
     val deployed: Map<FieldSlot, TeamSlot> = _deployed
+    // A changed portrait can mean a transformation or a replacement. Never certify an inferred identity.
+    private val strictUnverifiedTeamSlots = mutableSetOf<TeamSlot>()
 
     /**
      * Servants like Mélusine and Ptolemaios change their NP type when they transform with their skill,
@@ -48,6 +55,7 @@ class ServantTracker @Inject constructor(api: IFgoAutomataApi, private val battl
     private val npCardTypesToReadAgain = NpCardTypeRechecks()
 
     fun nextRun() {
+        strictUnverifiedTeamSlots.clear()
         servantQueue.clear()
         servantQueue.addAll(
             listOf(TeamSlot.D, TeamSlot.E, TeamSlot.F),
@@ -315,7 +323,9 @@ class ServantTracker @Inject constructor(api: IFgoAutomataApi, private val battl
             forgetFaceCard(teamSlot)
             init(teamSlot, slot)
         } else if (isDifferentServant || (wasSupport != isSupport)) {
+            strictUnverifiedTeamSlots += teamSlot
             val newTeamSlot = servantQueue.removeFirstOrNull()
+            if (newTeamSlot != null) strictUnverifiedTeamSlots += newTeamSlot
 
             if (newTeamSlot != null) {
                 _deployed[slot] = newTeamSlot
@@ -356,7 +366,22 @@ class ServantTracker @Inject constructor(api: IFgoAutomataApi, private val battl
 
         if (subIndex in servantQueue.indices) {
             deployed[startingSlot]?.let { swapOut ->
-                _deployed[startingSlot] = servantQueue[subIndex]
+                val incoming = servantQueue[subIndex]
+                // Only used as evidence for strict mode. Do not alter upstream normal order-change behavior.
+                if (skillCommand.usesStrictOwner || skillCommand.usesServantColors) {
+                    val region = locations.battle.servantChangeCheckRegion(startingSlot)
+                    val outgoingKnown = checkImages[swapOut]?.checkImage.orEmpty()
+                    val incomingKnown = checkImages[incoming]?.checkImage.orEmpty()
+                    val verified = useSameSnapIn {
+                        outgoingKnown.isNotEmpty() && outgoingKnown.none { it in region } &&
+                            incomingKnown.isNotEmpty() && incomingKnown.any { it in region }
+                    }
+                    if (!verified) {
+                        strictUnverifiedTeamSlots += swapOut
+                        strictUnverifiedTeamSlots += incoming
+                    }
+                }
+                _deployed[startingSlot] = incoming
                 servantQueue[subIndex] = swapOut
 
                 check(startingSlot)
@@ -370,7 +395,9 @@ class ServantTracker @Inject constructor(api: IFgoAutomataApi, private val battl
         }
     }
 
-    fun faceCardsGroupedByServant(): Map<TeamSlot, Collection<CommandCard.Face>> {
+    fun faceCardsGroupedByServant(strictOwner: Boolean = false): Map<TeamSlot, Collection<CommandCard.Face>> {
+        if (strictOwner) return strictFaceCardsGroupedByServant()
+
         if (prefs.skipServantFaceCardCheck) {
             return emptyMap()
         }
@@ -423,6 +450,27 @@ class ServantTracker @Inject constructor(api: IFgoAutomataApi, private val battl
         }
 
         return result
+    }
+
+    /** No inherited best-of-weak-matches fallback for an explicitly owner-restricted attack. */
+    private fun strictFaceCardsGroupedByServant(): Map<TeamSlot, Collection<CommandCard.Face>> {
+        if (prefs.skipServantFaceCardCheck || TeamSlot.Unknown in deployed.values) return emptyMap()
+        val candidates = deployed.values.toSet()
+        if (candidates.size != deployed.size || candidates.any { faceCardImages[it].isNullOrEmpty() }) return emptyMap()
+        val minimum = maxOf(0.8, prefs.platformPrefs.minSimilarity)
+        return CommandCard.Face.list.mapNotNull { card ->
+            // Match the support portrait as well; a support label alone is not ownership evidence.
+            val scores = candidates.associateWith { servant ->
+                faceCardImages.getValue(servant).maxOf { image ->
+                    locations.attack.servantMatchRegion(card).find(image, 0.5)?.score ?: 0.0
+                }
+            }
+            val winner = strictOwnerFromScores(scores, minimum) ?: return@mapNotNull null
+            if (winner in strictUnverifiedTeamSlots) return@mapNotNull null
+            val supportTagged = locations.attack.supportCheckRegion(card).exists(images[Images.Support])
+            if (supportTagged && winner != supportSlot) return@mapNotNull null
+            winner to card
+        }.groupBy({ it.first }, { it.second })
     }
 
     fun npCardsDetectedUsingServantFaces(): Set<CommandCard.NP> {

@@ -673,4 +673,25 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="ce_name_sword_saints_of_wandering">Sword Saints of Wandering</string>
     <string name="ce_name_the_chaldean">The Chaldean</string>
     <string name="ce_name_wings_of_manuscript">Manuscript\'s Wings</string>
+
+    <!-- FGA-PO: strict face-card order -->
+    <string name="fga_po_strict_order">Strict face-card order</string>
+    <string name="fga_po_normal_priority">Normal card priority</string>
+    <string name="fga_po_strict_help">Choose exactly three face cards. Normal priority, NP and cards before NP are not used. Any means owner identity is not required. If the requested cards cannot be identified, the run stops without selecting other cards.</string>
+    <string name="fga_po_strict_owner">Servant in original party order (1–6; follows order change)</string>
+    <string name="fga_po_strict_any_owner">Any</string>
+    <string name="fga_po_strict_undo">Undo</string>
+    <string name="fga_po_strict_command_preview">Command: %1$s</string>
+    <string name="fga_po_strict_failure">Strict card selection failed: %1$s. The requested cards could not all be identified. No substitute cards were selected.</string>
+    <string name="fga_po_strict_requires_accessibility">Personal card selection requires screen capture (MediaProjection) and Accessibility. Disable root screenshots and Shizuku before running this command.</string>
+    <string name="fga_po_repair_title">Invalid skill command</string>
+    <string name="fga_po_skill_parse_error">Invalid skill command: %1$s</string>
+    <string name="fga_po_strict_syntax_help">Strict order: &amp;qab selects Quick, Arts, Buster; &amp;1qab limits them to servant 1 in the original party. Use exactly three letters; do not combine with NP or cards before NP in the same turn. Missing or unidentified cards stop the run.</string>
+    <string name="fga_po_servant_color_help">Servant color priority: ~1qab2abq ranks colors Q, A, B for original party member 1 and A, B, Q for member 2. End the turn with this token; preceding NP commands such as 4~1qab are allowed. Use Q, A, B once each per listed member. This is a preference, not a limit: ordinary chain priorities and fallback may change the chosen cards.</string>
+    <string name="fga_po_servant_color_text_notice">Servant color priority is displayed here; use the text editor to change its ranking.</string>
+    <string name="fga_po_edit_command_text">Edit skill command as text</string>
+    <string name="fga_po_paste_draft">Replace draft with pasted text</string>
+    <string name="fga_po_copy_saved">Copy saved command</string>
+    <string name="fga_po_clipboard_no_text">No plain text in the clipboard.</string>
+    <string name="fga_po_repair_command">Invalid command. Edit its text to repair it without losing the saved command.</string>
 </resources>

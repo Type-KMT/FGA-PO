@@ -6,6 +6,7 @@ import io.github.fate_grand_automata.scripts.ScriptNotify
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.MaterialEnum
+import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.modules.Battle
@@ -54,6 +55,7 @@ class AutoBattle @Inject constructor(
     private val matTracker: MaterialsTracker,
     private val ceDropsTracker: CEDropsTracker,
     private val servantTracker: ServantTracker,
+    private val skillCommand: AutoSkillCommand,
 ) : EntryPoint(exitManager),
     IFgoAutomataApi by api {
     sealed class ExitReason(val cause: Exception? = null) {
@@ -71,6 +73,8 @@ class AutoBattle @Inject constructor(
         data object SupportSelectionPreferredNotSet : ExitReason()
         class SkillCommandParseError(cause: Exception) : ExitReason(cause)
         class CardPriorityParseError(val msg: String) : ExitReason()
+        class StrictCardSelectionFailed(val order: String) : ExitReason()
+        data object StrictCardRequiresAccessibility : ExitReason()
         data object Paused : ExitReason()
         data object StopAfterThisRun : ExitReason()
         data object OutOfCommandSpells : ExitReason()
@@ -94,6 +98,9 @@ class AutoBattle @Inject constructor(
 
     override fun script(): Nothing {
         try {
+            if (skillCommand.usesPersonalCardSelection && (prefs.useRootForScreenshots || prefs.useShizuku)) {
+                throw BattleExitException(ExitReason.StrictCardRequiresAccessibility)
+            }
             loop()
         } catch (e: BattleExitException) {
             throw ExitException(e.reason, makeExitState())

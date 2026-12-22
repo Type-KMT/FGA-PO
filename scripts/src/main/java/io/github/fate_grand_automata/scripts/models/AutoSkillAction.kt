@@ -1,14 +1,30 @@
 package io.github.fate_grand_automata.scripts.models
 
 sealed class AutoSkillAction {
-    data class Atk constructor(val nps: Set<CommandCard.NP>, val cardsBeforeNP: Int) : AutoSkillAction() {
+    data class Atk constructor(
+        val nps: Set<CommandCard.NP>,
+        val cardsBeforeNP: Int,
+        val strictCards: StrictCardOrder? = null,
+        val servantColors: ServantColorPriority? = null,
+    ) : AutoSkillAction() {
         init {
             require(cardsBeforeNP in 0..2) { "Only 0, 1 or 2 cards can be used before NP" }
+            require(strictCards == null || (nps.isEmpty() && cardsBeforeNP == 0 && servantColors == null))
         }
 
-        operator fun plus(other: Atk) = Atk(nps + other.nps, cardsBeforeNP + other.cardsBeforeNP)
+        operator fun plus(other: Atk): Atk {
+            require(strictCards == null && other.strictCards == null) {
+                "Strict order cannot be combined with another attack"
+            }
+            require(servantColors == null || other.servantColors == null) { "Duplicate servant color priority" }
+            return Atk(
+                nps + other.nps,
+                cardsBeforeNP + other.cardsBeforeNP,
+                servantColors = servantColors ?: other.servantColors,
+            )
+        }
 
-        fun toNPUsage() = NPUsage(nps, cardsBeforeNP)
+        fun toNPUsage() = NPUsage(nps, cardsBeforeNP, strictCards, servantColors)
 
         companion object {
             fun noOp() = Atk(emptySet(), 0)

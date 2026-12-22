@@ -6,13 +6,20 @@ import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
 import io.github.fate_grand_automata.scripts.models.ServantTarget
 import io.github.fate_grand_automata.ui.FgaScreen
 import io.github.fate_grand_automata.ui.OnPause
@@ -53,6 +60,24 @@ class SkillMakerActivity : AppCompatActivity() {
 fun SkillMakerUI(vm: SkillMakerViewModel, exit: () -> Unit) {
     OnPause {
         vm.saveState()
+    }
+
+    var saveError by rememberSaveable { mutableStateOf<String?>(null) }
+    val invalidCommandMessage = stringResource(R.string.battle_config_cmd_invalid)
+    val strictSyntaxHelp = stringResource(R.string.fga_po_strict_syntax_help)
+    val servantColorHelp = stringResource(R.string.fga_po_servant_color_help)
+
+    saveError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { saveError = null },
+            title = { Text(stringResource(R.string.fga_po_repair_title)) },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { saveError = null }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+        )
     }
 
     val exitConfirmDialog = FgaDialog()
@@ -119,8 +144,20 @@ fun SkillMakerUI(vm: SkillMakerViewModel, exit: () -> Unit) {
                     onSkillNoTarget = { vm.noTargetSkill(it) },
                     onClear = { clearConfirmDialog.show() },
                     onDone = {
-                        vm.battleConfig.skillCommand = vm.finish()
-                        exit()
+                        val command = vm.finish()
+                        runCatching { AutoSkillCommand.parse(command) }
+                            .onSuccess {
+                                vm.battleConfig.skillCommand = command
+                                exit()
+                            }
+                            .onFailure { error ->
+                                val reason = error.cause?.message ?: error.message.orEmpty()
+                                val help = buildString {
+                                    if ('&' in command) append("\n$strictSyntaxHelp")
+                                    if ('~' in command) append("\n$servantColorHelp")
+                                }
+                                saveError = invalidCommandMessage.format(reason) + help
+                            }
                     },
                 )
             }

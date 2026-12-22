@@ -1,5 +1,7 @@
 package io.github.fate_grand_automata.ui.battle_config_item
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,14 +14,18 @@ import androidx.compose.material3.CardDefaults.cardColors
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -42,30 +48,89 @@ fun SkillCommandGroup(config: BattleConfigCore, vm: BattleConfigScreenViewModel,
     var editing by remember { mutableStateOf(false) }
 
     val invalidCommandMessage = stringResource(R.string.battle_config_cmd_invalid)
+    val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
+    val clipboardLabel = stringResource(R.string.p_battle_config_cmd)
+    val currentCommand = remember(cmd) {
+        runCatching { AutoSkillCommand.parse(cmd) }.getOrNull()
+    }
 
     if (editing) {
         var errorMessage by remember { mutableStateOf("") }
+        var draftPrefill by remember { mutableStateOf(cmd) }
+        var pasteRevision by remember { mutableIntStateOf(0) }
+        val unavailablePaste = stringResource(R.string.fga_po_clipboard_no_text)
+        val strictInvalidCommand = stringResource(R.string.fga_po_strict_syntax_help)
+        val servantColorHelp = stringResource(R.string.fga_po_servant_color_help)
 
         Column {
-            PreferenceTextEditor(
-                label = stringResource(R.string.p_battle_config_cmd),
-                prefill = cmd,
-                onSubmit = {
-                    try {
-                        // Check if parses correctly
-                        AutoSkillCommand.parse(it)
+            key(pasteRevision) {
+                PreferenceTextEditor(
+                    label = stringResource(R.string.p_battle_config_cmd),
+                    prefill = draftPrefill,
+                    onSubmit = {
+                        try {
+                            // Check if parses correctly before replacing the saved command.
+                            AutoSkillCommand.parse(it)
 
-                        cmd = it
-                        editing = false
-                        errorMessage = ""
-                    } catch (e: Exception) {
-                        errorMessage = invalidCommandMessage.format(e.cause?.message ?: e.message ?: "")
-                    }
-                },
-                onCancel = { editing = false },
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Done,
-                ),
+                            cmd = it
+                            editing = false
+                            errorMessage = ""
+                        } catch (e: Exception) {
+                            val reason = e.cause?.message ?: e.message.orEmpty()
+                            val help = buildString {
+                                if ('&' in it) append("\n$strictInvalidCommand")
+                                if ('~' in it) append("\n$servantColorHelp")
+                            }
+                            errorMessage = invalidCommandMessage.format(reason) + help
+                        }
+                    },
+                    onCancel = { editing = false },
+                    keyboardOptions = KeyboardOptions(
+                        imeAction = ImeAction.Done,
+                    ),
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .horizontalScroll(rememberScrollState()),
+            ) {
+                TextButton(
+                    enabled = clipboard != null,
+                    onClick = {
+                        val text = clipboard?.primaryClip
+                            ?.takeIf { it.itemCount > 0 }
+                            ?.getItemAt(0)
+                            ?.text
+                        if (text != null) {
+                            draftPrefill = text.toString()
+                            ++pasteRevision
+                            errorMessage = ""
+                        } else {
+                            errorMessage = unavailablePaste
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.fga_po_paste_draft))
+                }
+                TextButton(
+                    enabled = clipboard != null && cmd.isNotEmpty(),
+                    onClick = { clipboard?.setPrimaryClip(ClipData.newPlainText(clipboardLabel, cmd)) },
+                ) {
+                    Text(stringResource(R.string.fga_po_copy_saved))
+                }
+            }
+            Text(
+                text = strictInvalidCommand,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+
+            Text(
+                text = servantColorHelp,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
 
             if (errorMessage.isNotBlank()) {
@@ -75,8 +140,26 @@ fun SkillCommandGroup(config: BattleConfigCore, vm: BattleConfigScreenViewModel,
     } else {
         Preference(
             title = { Text(stringResource(R.string.p_battle_config_cmd)) },
-            summary = if (parsedCommand.isNotEmpty()) {
-                { SkillCommandSummary(parsedCommand) }
+            summary = if (currentCommand == null) {
+                {
+                    Text(
+                        stringResource(R.string.fga_po_repair_command),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            } else if (parsedCommand.isNotEmpty()) {
+                {
+                    Column {
+                        SkillCommandSummary(parsedCommand)
+                        if (currentCommand.usesServantColors) {
+                            Text(
+                                stringResource(R.string.fga_po_servant_color_text_notice),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
             } else {
                 {
                     Text(
@@ -85,14 +168,17 @@ fun SkillCommandGroup(config: BattleConfigCore, vm: BattleConfigScreenViewModel,
                     )
                 }
             },
-            onClick = openSkillMaker,
+            onClick = {
+                // Preserve invalid imported commands: the graph editor cannot safely round-trip them.
+                if (currentCommand != null) openSkillMaker() else editing = true
+            },
         ) {
             IconButton(
                 onClick = { editing = true },
             ) {
                 DimmedIcon(
                     icon(R.drawable.ic_terminal),
-                    contentDescription = "Show Textbox for editing Skill command",
+                    contentDescription = stringResource(R.string.fga_po_edit_command_text),
                 )
             }
         }

@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.scripts.modules
 
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.ScriptLog
+import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.enums.BraveChainEnum
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
 import io.github.fate_grand_automata.scripts.models.CommandCard
@@ -29,9 +30,10 @@ class Card @Inject constructor(
     private val battleConfig: IBattleConfig,
 ) : IFgoAutomataApi by api {
 
-    fun readCommandCards(): List<ParsedCard> = useSameSnapIn {
-        parser.parse()
-    }
+    fun readCommandCards(strictOwner: Boolean = false, strictColors: Boolean = false): List<ParsedCard> =
+        useSameSnapIn {
+            parser.parse(strictOwner, strictColors)
+        }
 
     private val spamNps: Set<CommandCard.NP>
         get() =
@@ -59,6 +61,7 @@ class Card @Inject constructor(
             cards,
             state.stage,
             useServantPriority = battleConfig.useServantPriority.inCurrentWave(false),
+            servantColors = npUsage.servantColors,
         )
 
         val braveChainsPerWave = battleConfig.braveChains
@@ -99,6 +102,21 @@ class Card @Inject constructor(
     }
 
     fun clickCommandCards(cards: List<ParsedCard>, npUsage: NPUsage) {
+        // Resolve all three choices before the first tap. Bypass normal priority, rearranging and NP spam.
+        if ((npUsage.strictCards != null || npUsage.servantColors != null) &&
+            (prefs.useRootForScreenshots || prefs.useShizuku)
+        ) {
+            throw AutoBattle.BattleExitException(AutoBattle.ExitReason.StrictCardRequiresAccessibility)
+        }
+        npUsage.strictCards?.let { order ->
+            val picked = order.resolve(cards) ?: throw AutoBattle.BattleExitException(
+                AutoBattle.ExitReason.StrictCardSelectionFailed(order.toString()),
+            )
+            messages.log(ScriptLog.ClickingCards(picked))
+            picked.forEach { caster.use(it) }
+            return
+        }
+
         val pickedCards = pickCards(cards, npUsage)
             .take(3)
 

@@ -63,14 +63,29 @@ class CardParser @Inject constructor(api: IFgoAutomataApi, private val servantTr
         return CardTypeEnum.Unknown
     }
 
-    fun parse(): List<ParsedCard> {
-        val cardsGroupedByServant = servantTracker.faceCardsGroupedByServant()
+    private fun CommandCard.Face.strictType(): CardTypeEnum {
+        val region = locations.attack.typeRegion(this)
+        // Keep strict mode at least as conservative as the upstream default similarity (0.8).
+        val minimum = maxOf(0.8, prefs.platformPrefs.minSimilarity)
+        return uniqueCardType(
+            listOf(
+                CardTypeEnum.Buster to region.exists(images[Images.Buster], similarity = minimum),
+                CardTypeEnum.Arts to region.exists(images[Images.Arts], similarity = minimum),
+                CardTypeEnum.Quick to region.exists(images[Images.Quick], similarity = minimum),
+            ),
+        )
+    }
+
+    fun parse(strictOwner: Boolean = false, strictColors: Boolean = false): List<ParsedCard> {
+        val cardsGroupedByServant = servantTracker.faceCardsGroupedByServant(strictOwner)
 
         val cards = CommandCard.Face.list
             .map {
                 val stunned = it.isStunned()
                 val type = if (stunned) {
                     CardTypeEnum.Unknown
+                } else if (strictColors) {
+                    it.strictType()
                 } else {
                     it.type()
                 }

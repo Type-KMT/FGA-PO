@@ -85,7 +85,16 @@ private fun AutoBattle.ExitReason.text(): String = when (this) {
         R.string.support_selection_preferred_not_set,
     )
 
-    is AutoBattle.ExitReason.SkillCommandParseError -> "AutoSkill Parse error:\n\n${cause?.message}"
+    is AutoBattle.ExitReason.SkillCommandParseError -> stringResource(
+        R.string.fga_po_skill_parse_error,
+        cause?.message.orEmpty(),
+    )
+
+    is AutoBattle.ExitReason.StrictCardSelectionFailed -> stringResource(R.string.fga_po_strict_failure, order)
+
+    AutoBattle.ExitReason.StrictCardRequiresAccessibility -> stringResource(
+        R.string.fga_po_strict_requires_accessibility,
+    )
 
     is AutoBattle.ExitReason.CardPriorityParseError -> msg
 

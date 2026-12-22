@@ -56,7 +56,7 @@ class Battle @Inject constructor(
 
     fun isIdle() = images[Images.BattleScreen] in locations.battle.screenCheckRegion
 
-    fun clickAttack(): List<ParsedCard> {
+    fun clickAttack(strictOwner: Boolean = false, strictColors: Boolean = false): List<ParsedCard> {
         locations.battle.attackClick.click()
 
         // Wait for Attack button to disappear
@@ -64,7 +64,7 @@ class Battle @Inject constructor(
 
         prefs.waitBeforeCards.wait()
 
-        return card.readCommandCards()
+        return card.readCommandCards(strictOwner, strictColors)
     }
 
     fun performBattle() {
@@ -81,9 +81,13 @@ class Battle @Inject constructor(
         val npUsage = autoSkill.execute(state.stage, state.turn)
         skillSpam.spamSkills()
 
-        val cards = clickAttack()
-            .takeUnless { shouldShuffle(it, npUsage) }
-            ?: shuffleCards()
+        val cards = if (npUsage.strictCards != null) {
+            clickAttack(strictOwner = npUsage.strictCards.owner != null, strictColors = true)
+        } else {
+            val ownerCheck = npUsage.servantColors != null
+            clickAttack(strictOwner = ownerCheck).takeUnless { shouldShuffle(it, npUsage) }
+                ?: shuffleCards(strictOwner = ownerCheck)
+        }
 
         card.clickCommandCards(cards, npUsage)
 
@@ -108,13 +112,13 @@ class Battle @Inject constructor(
         )
     }
 
-    private fun shuffleCards(): List<ParsedCard> {
+    private fun shuffleCards(strictOwner: Boolean = false): List<ParsedCard> {
         locations.attack.backClick.click()
 
         caster.castMasterSkill(Skill.Master.C)
         state.shuffled = true
 
-        return clickAttack()
+        return clickAttack(strictOwner = strictOwner)
     }
 
     private fun onTurnStarted() = useSameSnapIn {
