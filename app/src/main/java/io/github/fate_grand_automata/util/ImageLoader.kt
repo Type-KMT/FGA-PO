@@ -114,11 +114,6 @@ class ImageLoader @Inject constructor(
             }
         }
 
-    override fun readLocalCardSwapTemplate() = LocalCardSwapTemplate.read(context)
-
-    override fun loadLocalCardSwapPattern(bytes: ByteArray): Pattern =
-        DroidCvPattern.maskedCardSwapTemplate(bytes, colorManager.isColor)
-
     override fun loadLocalNpFormTemplates(owner: TeamSlot): Pair<Pattern, Pattern>? =
         LocalNpFormTemplates.load(context, owner)
 

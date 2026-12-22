@@ -3,6 +3,30 @@ package io.github.fate_grand_automata.scripts.modules
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.TeamSlot
 
+/** One explicit launcher answer, restricted to the first observed turn of the current quest.
+ * A later quest, field change, second turn or consumed marker cannot inherit it.
+ */
+internal class CurrentNpLineup {
+    private var confirmed = false
+    private var firstTurnStarted = false
+
+    fun confirm() {
+        confirmed = true
+        firstTurnStarted = false
+    }
+
+    fun beginTurn() {
+        if (firstTurnStarted) clear() else firstTurnStarted = true
+    }
+
+    fun take(): Boolean = (confirmed && firstTurnStarted).also { clear() }
+
+    fun clear() {
+        confirmed = false
+        firstTurnStarted = false
+    }
+}
+
 internal data class KnownPortraitForm(val owner: TeamSlot, val index: Int)
 
 internal sealed interface PortraitEvidence {
@@ -52,16 +76,21 @@ internal fun prepareTransformation(
     expectedSupport: Set<FieldSlot>,
     frames: List<NpIdentityFrame>,
     knownForms: Int,
+    confirmedUniqueLineup: Boolean = false,
 ): NpTransformationTicket? {
     if (frames.size != 2 || frames[0] != frames[1]) return null
     val frame = frames.first()
     if (!frame.stableBattleScreen || frame.portraits.keys != roster.keys || frame.support != expectedSupport) {
         return null
     }
-    // A visible, independently tracked support companion rules out substituting a duplicate support
-    // in the declared owned slot. If its label is unreadable, do not certify an NP transformation.
-    if (owner !in TeamSlot.list || roster[slot] != owner || slot in frame.support ||
-        expectedSupport.size != 1 || knownForms != 2
+    // A missing badge is never evidence of ownership. Without a tracked support companion,
+    // require a human-confirmed unique full party and two independently recognized field companions.
+    val hasSupportWitness = expectedSupport.size == 1 && slot !in expectedSupport
+    val hasLineupWitness = confirmedUniqueLineup && expectedSupport.isEmpty() &&
+        roster.size == FieldSlot.list.size &&
+        roster.all { (position, identity) -> position.position == identity.position }
+    if (owner !in TeamSlot.list || roster[slot] != owner || (!hasSupportWitness && !hasLineupWitness) ||
+        knownForms != 2
     ) {
         return null
     }
@@ -76,7 +105,7 @@ internal fun prepareTransformation(
         return null
     }
     val previous = (frame.portraits.getValue(slot) as PortraitEvidence.Known).form
-    if (previous.index !in 0 until knownForms) return null
+    if (previous.index !in 0 until knownForms || (hasLineupWitness && previous.index != 0)) return null
     return NpTransformationTicket(owner, slot, frame, knownForms)
 }
 

@@ -75,7 +75,6 @@ class AutoBattle @Inject constructor(
         class CardPriorityParseError(val msg: String) : ExitReason()
         class StrictCardSelectionFailed(val order: String) : ExitReason()
         data object StrictCardRequiresAccessibility : ExitReason()
-        data object CardSwapTemplateUnavailable : ExitReason()
         class NpTransformationUnverified(val expected: String) : ExitReason()
         data object Paused : ExitReason()
         data object StopAfterThisRun : ExitReason()
@@ -98,12 +97,26 @@ class AutoBattle @Inject constructor(
 
     private var isQuestClose = false
 
+    // Supplied by the launcher's unchecked-by-default, in-memory confirmation. Never restored from config.
+    private var confirmedNpConfigId: String? = null
+
+    fun confirmCurrentNpLineup(configId: String) {
+        confirmedNpConfigId = configId
+    }
+
     override fun script(): Nothing {
         try {
-            if ((skillCommand.usesPersonalCardSelection || prefs.selectedBattleConfig.cardSwapDetection) &&
+            if (skillCommand.usesPersonalCardSelection &&
                 (prefs.useRootForScreenshots || prefs.useShizuku)
             ) {
                 throw BattleExitException(ExitReason.StrictCardRequiresAccessibility)
+            }
+            val confirmed = confirmedNpConfigId
+            confirmedNpConfigId = null
+            if (confirmed != null && skillCommand.usesNpTransformation && prefs.gameServer is GameServer.Jp &&
+                confirmed == prefs.selectedBattleConfig.id && useSameSnapIn { battle.isIdle() }
+            ) {
+                servantTracker.confirmCurrentNpLineup()
             }
             loop()
         } catch (e: BattleExitException) {
@@ -349,6 +362,7 @@ class AutoBattle @Inject constructor(
      * Clicks through the reward screens.
      */
     private fun result() {
+        servantTracker.expireNpLineupConfirmation()
         isInBattle = false
         locations.resultClick.click(
             times = if (prefs.screenshotBond) 5 else 15,
@@ -442,6 +456,7 @@ class AutoBattle @Inject constructor(
 
     // Selections Support option
     private fun support() {
+        servantTracker.expireNpLineupConfirmation()
         canScreenshotBondCE = false
 
         support.selectSupport()

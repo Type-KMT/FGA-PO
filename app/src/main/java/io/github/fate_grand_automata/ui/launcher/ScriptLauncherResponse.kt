@@ -9,7 +9,10 @@ sealed class ScriptLauncherResponse {
 
     data class CEBomb(val targetRarity: Int) : ScriptLauncherResponse()
     data object SupportImageMaker : ScriptLauncherResponse()
-    data object Battle : ScriptLauncherResponse()
+
+    /** Only lives between this launcher and its run. Never serialized or reused on the next launch. */
+    data class Battle(val confirmedNpConfigId: String? = null, val confirmedNpCommand: String? = null) :
+        ScriptLauncherResponse()
 
     data object ServantEnhancement : ScriptLauncherResponse()
 

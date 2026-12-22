@@ -148,6 +148,83 @@ class NpTransformationEvidenceTest {
     }
 
     @Test
+    fun unlabelledFullFrontlineRequiresThisQuestConfirmationAndKnownDifferentForm() {
+        val fullRoster = roster + (FieldSlot.C to TeamSlot.C)
+        val full = before.copy(portraits = before.portraits + (FieldSlot.C to known(TeamSlot.C)), support = emptySet())
+        fun prepare(frame: NpIdentityFrame, confirmed: Boolean) = prepareTransformation(
+            TeamSlot.A,
+            FieldSlot.A,
+            fullRoster,
+            emptySet(),
+            emptySet(),
+            pair(frame),
+            2,
+            confirmed,
+        )
+        assertNull(prepare(full, false))
+        val ticket = assertNotNull(prepare(full, true))
+        val after = full.copy(portraits = full.portraits + (FieldSlot.A to known(TeamSlot.A, 1)))
+        assertEquals(NpTransformationDecision.Known(1), resolveTransformation(ticket, pair(after), true))
+        assertEquals(NpTransformationDecision.Reject, resolveTransformation(ticket, pair(after), false))
+        assertNull(prepare(after, true)) // A fresh declaration may not start from an already-transformed target.
+        assertNull(prepare(full.copy(support = setOf(FieldSlot.B)), true))
+        assertNull(prepare(full.copy(portraits = full.portraits - FieldSlot.B), true))
+        assertNull(prepare(full.copy(portraits = full.portraits + (FieldSlot.C to known(TeamSlot.A))), true))
+        assertNull(prepare(full.copy(portraits = full.portraits + (FieldSlot.B to PortraitEvidence.Ambiguous)), true))
+        val changedCompanion = after.copy(portraits = after.portraits + (FieldSlot.B to known(TeamSlot.D)))
+        assertEquals(NpTransformationDecision.Reject, resolveTransformation(ticket, pair(changedCompanion), true))
+        assertEquals(
+            NpTransformationDecision.Reject,
+            resolveTransformation(ticket, pair(after.copy(support = setOf(FieldSlot.A))), true),
+        )
+    }
+
+    @Test
+    fun noSupportLineupConfirmationOnlyAppliesToOriginalFrontline() {
+        val swappedRoster = mapOf(FieldSlot.A to TeamSlot.D, FieldSlot.B to TeamSlot.B, FieldSlot.C to TeamSlot.C)
+        val swapped = NpIdentityFrame(
+            true,
+            swappedRoster.mapValues { known(it.value) },
+            emptySet(),
+        )
+        assertNull(
+            prepareTransformation(
+                TeamSlot.D,
+                FieldSlot.A,
+                swappedRoster,
+                emptySet(),
+                emptySet(),
+                pair(swapped),
+                2,
+                true,
+            ),
+        )
+        val short = before.copy(support = emptySet())
+        assertNull(prepareTransformation(TeamSlot.A, FieldSlot.A, roster, emptySet(), emptySet(), pair(short), 2, true))
+    }
+
+    @Test
+    fun currentLineupAnswerCannotBeUsedBeforeTurnReplayedOrCarriedPastAChange() {
+        val lineup = CurrentNpLineup()
+        assertEquals(false, lineup.take())
+        lineup.confirm()
+        assertEquals(false, lineup.take())
+        lineup.confirm()
+        lineup.beginTurn()
+        assertTrue(lineup.take())
+        assertEquals(false, lineup.take())
+        lineup.confirm()
+        lineup.beginTurn()
+        lineup.beginTurn()
+        assertEquals(false, lineup.take())
+        lineup.confirm()
+        lineup.beginTurn()
+        lineup.clear()
+        lineup.beginTurn()
+        assertEquals(false, lineup.take())
+    }
+
+    @Test
     fun fullLineupRequiresPreviouslyKnownDifferentForm() {
         val full = before.copy(portraits = before.portraits + (FieldSlot.C to known(TeamSlot.C)))
         val fullRoster = roster + (FieldSlot.C to TeamSlot.C)

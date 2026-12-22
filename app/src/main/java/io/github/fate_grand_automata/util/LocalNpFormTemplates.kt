@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.AtomicFile
 import io.github.fate_grand_automata.imaging.DroidCvPattern
+import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.NpFormTemplatePng
 import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.lib_automata.Pattern
@@ -23,7 +24,7 @@ object LocalNpFormTemplates {
     }
 
     /** Called on the user's explicit file selection, not holding a persistent URI grant. */
-    fun select(context: Context, uri: Uri): ByteArray {
+    fun select(context: Context, uri: Uri, fieldSlot: FieldSlot): SelectedNpPortrait {
         require(uri.scheme == ContentResolver.SCHEME_CONTENT)
         val bytes = requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
             val out = ByteArrayOutputStream()
@@ -31,13 +32,17 @@ object LocalNpFormTemplates {
             while (true) {
                 val count = input.read(buffer)
                 if (count < 0) break
-                require(count > 0 && out.size() + count <= NpFormTemplatePng.MAX_BYTES)
+                require(count > 0 && out.size() + count <= BattleScreenshotImport.MAX_INPUT_BYTES)
                 out.write(buffer, 0, count)
             }
             out.toByteArray()
         }
-        DroidCvPattern.npFormTemplate(bytes).use {}
-        return bytes
+        // Keep accepting previously validated 20×40 crops. Full screenshots are transient.
+        if (NpFormTemplatePng.isAllowed(bytes)) {
+            val normalized = DroidCvPattern.npFormTemplate(bytes).use { it.canonicalPng() }
+            return SelectedNpPortrait(normalized, normalized)
+        }
+        return BattleScreenshotImport.extract(context, bytes, fieldSlot)
     }
 
     @Synchronized
@@ -59,12 +64,19 @@ object LocalNpFormTemplates {
 
     fun hasPair(context: Context, owner: TeamSlot): Boolean = read(context, owner) != null
 
+    // Do not persist input metadata or arbitrary trailing bytes; keep only verified gray pixels.
+    private fun DroidCvPattern.canonicalPng(): ByteArray = ByteArrayOutputStream().use { out ->
+        save(out)
+        out.toByteArray().also { require(NpFormTemplatePng.isAllowed(it)) }
+    }
+
     @Synchronized
     fun save(context: Context, owner: TeamSlot, before: ByteArray, after: ByteArray) {
         require(!before.contentEquals(after))
-        DroidCvPattern.npFormTemplate(before).use { first ->
+        val (storedBefore, storedAfter) = DroidCvPattern.npFormTemplate(before).use { first ->
             DroidCvPattern.npFormTemplate(after).use { second ->
                 DroidCvPattern.validateNpFormPair(first, second)
+                first.canonicalPng() to second.canonicalPng()
             }
         }
         val target = file(context, owner)
@@ -73,10 +85,10 @@ object LocalNpFormTemplates {
             // finishWrite owns/closes the file before committing the replacement.
             val output = DataOutputStream(stream)
             output.writeInt(FORMAT)
-            output.writeInt(before.size)
-            output.write(before)
-            output.writeInt(after.size)
-            output.write(after)
+            output.writeInt(storedBefore.size)
+            output.write(storedBefore)
+            output.writeInt(storedAfter.size)
+            output.write(storedAfter)
             output.flush()
             target.finishWrite(stream)
         } catch (error: Exception) {
@@ -84,7 +96,7 @@ object LocalNpFormTemplates {
             throw error
         }
         val saved = read(context, owner)
-        check(saved != null && saved.first.contentEquals(before) && saved.second.contentEquals(after))
+        check(saved != null && saved.first.contentEquals(storedBefore) && saved.second.contentEquals(storedAfter))
     }
 
     fun load(context: Context, owner: TeamSlot): Pair<Pattern, Pattern>? {
@@ -107,6 +119,7 @@ object LocalNpFormTemplates {
     fun remove(context: Context, owner: TeamSlot): Boolean {
         val target = file(context, owner)
         target.delete()
-        return target.isActuallyAbsent()
+        val base = target.baseFile
+        return listOf(base, File(base.path + ".bak"), File(base.path + ".new")).none { it.exists() }
     }
 }

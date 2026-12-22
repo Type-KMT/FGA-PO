@@ -203,8 +203,6 @@ class BattleConfigCore(val id: String, val context: Context) {
 
     val autoChooseTarget = maker.bool("auto_choose_target")
 
-    val cardSwapDetection = maker.bool("po_card_swap_detection")
-
     val addRaidTurnDelay = maker.bool("add_raid_delay")
 
     val raidTurnDelaySeconds = maker.stringAsInt("raid_delay_seconds", 3)

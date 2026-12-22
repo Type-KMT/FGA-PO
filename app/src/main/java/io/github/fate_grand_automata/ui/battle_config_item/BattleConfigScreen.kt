@@ -372,8 +372,6 @@ private fun CommandCard(
                 openSkillMaker = { navigate(BattleConfigDestination.SkillMaker) },
             )
             HorizontalDivider()
-            CardSwapSettings(config)
-            HorizontalDivider()
             NpFormTemplateSettings()
         }
     }

@@ -66,7 +66,24 @@ class ServantTracker @Inject constructor(
      */
     private val npCardTypesToReadAgain = NpCardTypeRechecks()
 
+    private val currentNpLineup = CurrentNpLineup()
+    private val verifiedNpAlternates = mutableSetOf<TeamSlot>()
+
+    fun confirmCurrentNpLineup() = currentNpLineup.confirm()
+
+    fun expireNpLineupConfirmation() = currentNpLineup.clear()
+
     fun nextRun() {
+        expireNpLineupConfirmation()
+        verifiedNpAlternates.clear()
+        // A prior run's INFO face or learned alternate is not current identity evidence.
+        // Leave upstream caching unchanged for configurations without an explicit NP marker.
+        if (skillCommand.usesNpTransformation) {
+            close()
+            supportSlot = null
+            npCardTypes.clear()
+            transformedNpCardTypes.clear()
+        }
         abandonNpTransformation()
         strictUnverifiedTeamSlots.clear()
         servantQueue.clear()
@@ -89,10 +106,6 @@ class ServantTracker @Inject constructor(
         npCardTypesToReadAgain.clear()
     }
 
-    init {
-        nextRun()
-    }
-
     data class TeamSlotData(val checkImage: MutableList<Pattern>, val skills: List<Pattern>) : AutoCloseable {
         override fun close() {
             checkImage.forEach { it.close() }
@@ -110,6 +123,10 @@ class ServantTracker @Inject constructor(
         CardTypeEnum.Arts to images[Images.NpArts],
         CardTypeEnum.Quick to images[Images.NpQuick],
     )
+
+    init {
+        nextRun()
+    }
 
     fun getNpCardType(teamSlot: TeamSlot): CardTypeEnum =
         changedNpCardTypes[teamSlot] ?: formNpCardType(teamSlot) ?: CardTypeEnum.Unknown
@@ -191,6 +208,7 @@ class ServantTracker @Inject constructor(
      * Drops the cached face card and NP types of [teamSlot], so that the next [initFaceCard] captures them again.
      */
     private fun forgetFaceCard(teamSlot: TeamSlot) {
+        verifiedNpAlternates -= teamSlot
         faceCardImages.remove(teamSlot)?.forEach { it.close() }
         npCardTypes.remove(teamSlot)
         transformedNpCardTypes.remove(teamSlot)
@@ -313,6 +331,7 @@ class ServantTracker @Inject constructor(
         if (!locations.battle.servantPresentRegion(slot)
                 .exists(images[Images.ServantExist], similarity = 0.70)
         ) {
+            expireNpLineupConfirmation()
             _deployed.remove(slot)
             servantQueue.clear()
             return
@@ -328,12 +347,26 @@ class ServantTracker @Inject constructor(
             return
         }
 
-        val isDifferentServant = checkImage.none { it in locations.battle.servantChangeCheckRegion(slot) }
+        val region = locations.battle.servantChangeCheckRegion(slot)
+        val isDifferentServant = if (teamSlot in verifiedNpAlternates) {
+            // A later, undeclared reversion is not the same as another witnessed NP. It may be a replacement.
+            val candidates = checkImage.mapIndexed { index, image ->
+                KnownPortraitForm(teamSlot, index) to (region.find(image, 0.5)?.score ?: 0.0)
+            }.toMap()
+            val currentForm = if (teamSlot in transformedServants) 1 else 0
+            classifyPortrait(candidates, maxOf(0.8, prefs.platformPrefs.minSimilarity)) !=
+                PortraitEvidence.Known(KnownPortraitForm(teamSlot, currentForm))
+        } else {
+            checkImage.none { it in region }
+        }
         val isSupport = isSupport(slot)
         val wasSupport = supportSlot == teamSlot
 
         // New run with different support
+        if (isDifferentServant || wasSupport != isSupport) expireNpLineupConfirmation()
         if (wasSupport && isSupport && isDifferentServant) {
+            // Marker configurations capture a fresh roster each run; this change is within a quest.
+            if (skillCommand.usesNpTransformation) strictUnverifiedTeamSlots += teamSlot
             forgetFaceCard(teamSlot)
             init(teamSlot, slot)
         } else if (isDifferentServant || (wasSupport != isSupport)) {
@@ -359,6 +392,7 @@ class ServantTracker @Inject constructor(
     }
 
     fun beginTurn() {
+        currentNpLineup.beginTurn()
         resolvePendingNpTransformation()
         npCardTypesToReadAgain.beginTurn()
         FieldSlot.list.forEach {
@@ -443,7 +477,11 @@ class ServantTracker @Inject constructor(
         }
         val slot = npUsage.nps.single().toFieldSlot()
         val knownForms = checkImages[owner]?.checkImage?.size ?: npTransformFailure(owner)
-        if (knownForms !in 1..2 || faceCardImages[owner].orEmpty().size != knownForms) npTransformFailure(owner)
+        if (knownForms !in 1..2 || faceCardImages[owner].orEmpty().size != knownForms ||
+            (knownForms == 2 && owner !in verifiedNpAlternates)
+        ) {
+            npTransformFailure(owner)
+        }
         // The user explicitly pairs two local portrait crops. First confirm the supplied pre-form
         // against the actual declared owner, and keep the alternate provisional until observed.
         val pair = if (knownForms == 1) images.loadLocalNpFormTemplates(owner) ?: npTransformFailure(owner) else null
@@ -464,6 +502,7 @@ class ServantTracker @Inject constructor(
                 expectedSupport,
                 listOf(first, second),
                 2,
+                confirmedUniqueLineup = currentNpLineup.take() && pair != null,
             ) ?: npTransformFailure(owner)
             pendingNpTransformation = PendingNpTransformation(ticket, alternate)
             retained = true
@@ -541,6 +580,7 @@ class ServantTracker @Inject constructor(
                     known.add(pending.alternate)
                     faces.add(newFace)
                     transformedNpCardTypes[owner] = type
+                    verifiedNpAlternates += owner
                     retained = true
                 } finally {
                     if (!retained) face?.close()
@@ -555,6 +595,7 @@ class ServantTracker @Inject constructor(
     }
 
     fun orderChanged(starting: OrderChangeMember.Starting, sub: OrderChangeMember.Sub) {
+        expireNpLineupConfirmation()
         val startingSlot = when (starting) {
             OrderChangeMember.Starting.A -> FieldSlot.A
             OrderChangeMember.Starting.B -> FieldSlot.B
@@ -661,9 +702,15 @@ class ServantTracker @Inject constructor(
         return CommandCard.Face.list.mapNotNull { card ->
             // Match the support portrait as well; a support label alone is not ownership evidence.
             val scores = candidates.associateWith { servant ->
-                faceCardImages.getValue(servant).maxOf { image ->
-                    locations.attack.servantMatchRegion(card).find(image, 0.5)?.score ?: 0.0
+                val faces = faceCardImages.getValue(servant)
+                val eligible = if (servant in verifiedNpAlternates) {
+                    listOfNotNull(faces.getOrNull(if (servant in transformedServants) 1 else 0))
+                } else {
+                    faces
                 }
+                eligible.maxOfOrNull { image ->
+                    locations.attack.servantMatchRegion(card).find(image, 0.5)?.score ?: 0.0
+                } ?: 0.0
             }
             val winner = strictOwnerFromScores(scores, minimum) ?: return@mapNotNull null
             if (winner in strictUnverifiedTeamSlots) return@mapNotNull null
@@ -724,6 +771,9 @@ class ServantTracker @Inject constructor(
         if (otherForm == null) {
             if (originalForm in portraitRegion) return
 
+            // Upstream's skill path can observe an arbitrary new portrait. Preserve it for ordinary
+            // planning, but never upgrade it to verified identity evidence in a marked NP configuration.
+            if (skillCommand.usesNpTransformation) strictUnverifiedTeamSlots += teamSlot
             checkImage.add(portraitRegion.getPattern("Servant $teamSlot transformed"))
             transformedServants += teamSlot
 

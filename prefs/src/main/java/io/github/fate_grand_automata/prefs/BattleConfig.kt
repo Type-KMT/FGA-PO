@@ -31,8 +31,6 @@ internal class BattleConfig(override val id: String, prefsCore: PrefsCore) : IBa
 
     override val autoChooseTarget by prefs.autoChooseTarget
 
-    override val cardSwapDetection by prefs.cardSwapDetection
-
     override val server by prefs.server.map(
         defaultValue = null,
         convert = { it.asGameServer() },

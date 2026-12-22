@@ -263,7 +263,7 @@ The equivalent plain-text syntax in the command editor is:
 - Normal attack priority retains its previous behavior on every turn without an FGA-PO card-selection token.
 - Strict order is restricted to MediaProjection screen capture and Accessibility gestures. Disable root screenshots and Shizuku before running a configuration containing strict order.
 - Strict owner selection depends on positive recognition of the original party member. If a backline servant enters for the first time after an Order Change and their portrait cannot be matched positively, the operation stops. Transformed portraits that cannot be matched positively also fail safely.
-- The optional experimental JP card-change detector described below uses a locally imported icon; no FGA-Modified game image is included. Actual recognition of Super Aoko after transformation/card-color change remains unverified, and upstream Issue #2185 is not claimed fixed. Strict selection only succeeds when all requested effective colors and, if specified, owner identities are recognized.
+- Strict selection uses the currently visible card color, not the small transformation marker. The marker alone is neither an Arts label nor evidence of who owns the card.
 - The compatible subset of FGA-Modified syntax is limited to three face-card colors (for example, `&qab`). Its `&?` fallback, `p`, and NP choices `4/5/6` are not supported in this strict command.
 
 Example: select party member 2's QAB on the first turn, then BBB in the same wave regardless of owner, then party member 1's BQA on the next wave:
@@ -278,7 +278,7 @@ The configuration screen also offers a text-editor entry point. Its copy action 
 
 コマンドエディターの「Attack」画面で「カード順の厳密指定」をオンにし、Q/A/Bを3枚、希望の順に押してください。対象は編成時の番号（1〜6）で指定します。「指定なし」は色の順序のみを制約します。オーダーチェンジ後も編成時の番号を使用します。ターンまたはウェーブの確定後、コマンド全体を保存してください。
 
-例えば、青子が編成時の1番なら `&1qab` で青子のQuick → Arts → Busterの3枚に限定します。対象や色が不足・識別不能なら、別のカードで代用せず停止します。FGA-POのカード選択コマンドを指定しないターンは通常の優先順位を使用します。厳密指定は3枚の通常カードを選ぶ機能で、同じターンの宝具指定とは併用できません。通常カード・所有者の認識精度は画面画像に依存するため、実際の画面での確認は別途必要です。初回登場の控えや変身後の画像を確実に照合できない場合は停止します。初期版では端末内画像による試験的なカード変化認識を使用できますが、FGA-Modifiedの専用画像は同梱しません。スーパー青子での変身後やカード固定時の認識は未検証であり、Issue #2185の解決を保証しません。厳密指定を使う際はrootスクリーンショットとShizukuを無効にし、画面キャプチャ（MediaProjection）・ユーザー補助を使用してください。
+例えば、青子が編成時の1番なら `&1qab` で青子のQuick → Arts → Busterの3枚に限定します。対象や色が不足・識別不能なら、別のカードで代用せず停止します。FGA-POのカード選択コマンドを指定しないターンは通常の優先順位を使用します。厳密指定は3枚の通常カードを選ぶ機能で、同じターンの宝具指定とは併用できません。通常カード・所有者の認識精度は画面画像に依存するため、実際の画面での確認は別途必要です。初回登場の控えや変身後の画像を確実に照合できない場合は停止します。カードの現在色は画面のQ/A/Bを使い、交換アイコンだけで色や所有者を決めません。厳密指定を使う際はrootスクリーンショットとShizukuを無効にし、画面キャプチャ（MediaProjection）・ユーザー補助を使用してください。
 
 ## FGA-PO: per-servant color priority (not strict)
 
@@ -301,92 +301,55 @@ Use the text editor to specify a nonstrict color ranking for selected servants o
 
 サーヴァント別カード色優先はテキストで編集します。`~1qab2abq` は編成時1番のカードをQ→A→B優先、2番をA→B→Q優先に設定します。各サーヴァントの番号（1〜6）は重複不可で、Q/A/Bを各1文字ずつ指定します。通常のサーヴァント優先順位・チェイン優先・並べ替え・宝具などは引き続き作用します。厳密指定ではないため、対象外のカードも選ばれる場合があります。対象・順序を厳密に限定するなら `&1qab` を使用してください。ターン末尾に配置し、`4~1qab` のように直前の宝具指定は可能です。グラフィカルエディターではこの指定を表示・保持しますが、優先順位の変更はテキスト編集から行います。rootスクリーンショット・Shizukuを無効にしてください。
 
-## Experimental JP card-change icon detection and NP transformation marker
+## Personal Order: transforming NP and strict QAB
 
-The reference [FGA-Modified v1.8.7](https://github.com/puruuun/FGA-Modified/tree/b70500e6b4388d3c382f8c001fefdf02b6841999)
-uses a masked card-swap icon in the lower-right region beside the label, maps a positive
-Buster/Quick icon match to Arts, and retains the original detected color.
-This fork independently implements the same concept and region geometry, with a conservative
-threshold of at least the existing default similarity (0.8) and a 0.1 uncertainty band.
-The 0.1 band is uncalibrated, not measured on an actual Super Aoko screenshot; it deliberately
-causes a stop rather than guessing near the threshold. A score below the uncertainty band
-leaves the original label unchanged; this is an **uncalibrated assumption**, not proof of
-absence of the icon. A wrong/cropped-at-wrong-scale template can cause false negatives.
-No strict selection accuracy is guaranteed before actual positive and negative validation.
-Native matching must still be validated
-against positive and negative game images. Missing/invalid/uncertain evidence fails closed.
-Original recognized label and effective selection color remain separate. Arts, stunned cards
-and disabled mode are not converted. The normal detector remains unchanged when disabled.
+On JP, Aoko starts with Q/A/A/B/B and Super Aoko has Q/A/A/A/B. Only the marked
+Buster changes to Arts. The mark can appear in any slot: a marked **Buster is Buster now**,
+a marked **Arts is Arts now**, and Quick does not change. You do not need an icon image.
+Older configuration files remain readable; the retired icon toggle has no effect. An icon stored by an earlier experimental build is left untouched in private no-backup storage; it is no longer opened, exported, or used for matching.
 
-### Local template
+For an NP used by field position 1 with Aoko originally in party position 1, put
+`4^1` in the text editor. On the **next turn** use `&1qab` for her three face cards
+in Quick → Arts → Buster order. NP positions 2 and 3 use `5` and `6`. Do not combine
+the transforming NP and strict order on the same turn. Cards that are absent, unreadable,
+or not positively attributed to the selected owner are not replaced with guessed cards.
 
-1. In the Battle Config command panel, use **Select or replace the local JP icon PNG**.
-2. Choose an 8-bit RGBA PNG of the actual icon, at the existing 720p matching scale (game area
-   720 pixels high). Size limits are 8–136 × 8–120 pixels, maximum 512 KiB.
-   Fully opaque pixels are matched; surrounding pixels must be transparent and the retained
-   pixels must have real grayscale detail, not a uniform fill. Do not use a full screenshot.
-3. Enable **JP card-change icon detection (experimental)** only for the configuration you want.
-   It is off by default. The template is stored once in this app's private no-backup directory,
-   outside the shared SAF root and configuration export. No image is shipped or uploaded.
-   **Remove local template for all battle configs** deletes that shared on-device copy.
-4. Use the JP game screen, MediaProjection capture and Accessibility gestures only. Root,
-   Shizuku and other servers are rejected for this opt-in capability.
+### Local portrait pairing
 
-A saved template status is not proof of valid game recognition. An import replaces an existing
-template only after size, format, decoding and alpha-mask checks. Each run uses its own captured
-template bytes; importing a different image during a run is not a supported calibration method.
-The Boolean config preference can be exported; the image cannot. Import the image separately
-on a new device. A config that enables the feature without a usable template stops before card
-selection.
+1. Pick the **original party position** and the **on-screen field position** (1 = left).
+2. Select a stable landscape battle screenshot once **before** the NP and once **after**,
+   with **Attack** visible. Use the same character, ascension and field position in both;
+   do not choose the card-selection screen. PNG and JPEG are supported. No manual crop,
+   transparency or 720p conversion is needed.
+3. Check that the two previews depict the intended forms. **Confirm both portraits and save.**
+   Invalid images or a cancelled selection do not replace a saved pair. The full images
+   are not saved by the app. Only a pair of small matching crops is stored on this device,
+   shared by the battle configs, outside backups and config exports.
 
-The next useful validation samples are private, full-resolution PNG screenshots, gathered
-manually on the device and kept outside the public repository:
+If the support badge is not visible, the optional launcher confirmation is for this battle
+only. From its first idle screen, confirm only if the listed original members belong to you
+and no other party member (including reserves or borrowed support) has either matching face.
+If unsure, leave it off. It is not a stored exception or a substitute for live portrait
+and lineup verification; do not expect it to authorize a second run or an Order Change.
 
-- three pre-transformation **Attack card-selection** screens with unmodified B/Q/A labels and
-  no swap icon (at least one each for each visible color); no cards tapped;
-- immediately after the transforming NP, one stable **battle screen** showing the changed
-  portrait/NP state, and three stable **Attack card-selection** screens (ideally icon beside
-  displayed Buster in one, Quick in one, and both changed plus ordinary cards in one);
-- after card lock, two successive **Attack card-selection** screens across turns, before taps;
-- at least two negative controls: a card with a different buff/affinity icon in the same
-  lower-right region, and a stunned/immobilized card. Include all five face card positions
-  if possible, a clean icon in multiple positions and a card from another servant.
+Unsupported framing (e.g. overlays, unsupported window insets), weak matches or ambiguous
+identities must stop rather than turn a new face into a known owner. Use the approved
+MediaProjection + Accessibility route only. Private reference screenshots are not bundled.
 
-This is a suggested 11-image set plus the tightly cropped transparent icon template, not a
-requirement to publish any images. Preserve native dimensions (including letterboxing); avoid
-JPEG/resized copies. Crop the icon after applying the app's game-area downscale to 720p, and
-remove background, leaving the icon opaque. Redact any personal identifiers outside the
-matching areas before sharing only if separately authorised. Runtime verification must
-include both positive and negative matching scores and owner identification before using
-strict selection. No actual game-derived calibration image is included in this PR.
+### 日本語：青子の宝具変身
 
-NP transformation marker: in the text editor, `4^1` requests the NP of field position 1
-and explicit verification of post-NP identity for original party member 1 (NP positions 2/3
-use `5`/`6`). Do not combine with strict or priority card-selection tokens on that turn.
-The graphical history preserves the marker; edit its value in the text editor.
-Failure to verify the expected transformation stops the run.
+通常はQ1・A2・B2、スーパー青子はQ1・A3・B1。交換マークが付いたBだけが変身後にAになります。
+現在B表示のカードはB、A表示はAです。Qは変化しません。交換アイコンを登録する必要はありません。
 
-### 日本語
+元編成1番の青子が前衛1番なら、宝具のターンに `4^1`、次のターンに `&1qab` と指定します。
+同じターンの変身後の色を先読みしません。本人のQ・A・Bのどれかが足りない場合や、本人と
+確認できない場合は代用しません。
 
-周回設定のコマンド欄から日本版カード変化アイコンを端末内へ取り込みます。ゲーム領域を720pに縮小した状態のアイコンを切り抜いた、透過背景の8ビットRGBA PNG（8〜136×8〜120ピクセル、512KiB以下）が必要です。画像はアプリ内のバックアップ対象外領域に保存され、共有フォルダ・設定エクスポート・公開リポジトリには含めません。初期設定はオフです。有効時は日本版・画面キャプチャ・ユーザー補助のみを用い、画像不足・不正・曖昧な認識では停止します。宝具変身確認の指定はテキストで `4^1` と入力します。場の1番の宝具と元編成1番の対応・変身後の識別を確認できなければ停止します。
+周回設定のコマンド欄で、元編成の番号と画像内の前衛位置（左が1番）を選びます。
+変身前・変身後の待機画面全体（Attackボタンが見える状態）を1枚ずつ選択し、
+プレビューが目的の本人・形態であることを確認して保存してください。手動の切り抜きや透過加工は不要です。
+顔の照合用画像だけを端末内に保存します。元画像も照合用画像も、設定のエクスポート・バックアップには含めません。
 
-The NP marker additionally requires an explicit local before/after portrait pair for the
-original party position. In the same command setup panel select position 1–6, choose both
-PNGs, then save the pair. Both crops must be distinct, nonuniform, opaque 20×40 pixel,
-8-bit PNGs (at most 64 KiB each). Select the actual ascension/form used in the run.
-Incomplete, invalid or identical content cannot replace a saved pair. These pairs live
-in the app's private no-backup directory, not the shared root, code or configuration exports.
-
-For an actual pair, use the stable idle **battle screen** (Attack button visible, before and
-after transforming NP, no NP animation, no card-selection screen, no overlay).
-Use the existing `locations.battle.servantChangeCheckRegion(fieldSlot)` at 1440p game-relative
-coordinates: x = `locate(slot.skill2()).x + 20`, y = 865, width 40, height 80.
-With the existing 720p game-area scaling this is a 20×40 pixel crop. Both captures must
-represent the same original party member, same field position and ascension. Keep a support
-servant independently tracked in another slot for the guard, and retain native full-lineup
-screens before and after privately for verification. A positive pre-form match to the
-expected live slot is required; the alternate must positively and uniquely match the
-observed new portrait. Missing or ambiguous evidence is not learned automatically.
-The previously suggested screenshot set is not yet real-device evidence.
-
-日本語：宝具変身用の前後画像も元編成1〜6の番号を選び、2枚選択して保存してください。変身前の通常青子・変身後スーパー青子の安定したバトル画面（Attackボタン表示、宝具演出やカード選択画面ではない）から、既存のサーヴァント変化照合領域をゲーム領域720pへ縮小し、20×40ピクセルの不透明な8ビットPNGとして切り抜きます。元編成・場の位置・再臨状態を合わせ、別枠に独立照合可能なサポートを配置します。欠落・曖昧な照合を自動学習で補いません。
+サポート表示が見えない場合の任意チェックは、その戦闘の最初の待機画面から開始するときだけです。
+対象が自分のサーヴァントで、控え・借用サポートを含む全員に同じ顔の別個体がいないことを
+本人が確かめた場合だけチェックします。別の戦闘・交代後へ持ち越す許可ではなく、実行時の照合は省略しません。

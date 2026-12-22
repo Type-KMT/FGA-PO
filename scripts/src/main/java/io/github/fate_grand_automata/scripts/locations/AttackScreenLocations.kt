@@ -46,10 +46,6 @@ class AttackScreenLocations @Inject constructor(scriptAreaTransforms: IScriptAre
 
     fun typeRegion(card: CommandCard.Face) = (Region(typeColumnX(card), 1060, 512, 200) + faceCardDeltaY).xFromCenter()
 
-    /** JP command-card swap icon region, from Modified's fixed reference; 1440p coordinates. */
-    fun swapIconRegion(card: CommandCard.Face) =
-        (Region(typeColumnX(card) + 240, 1040, 272, 240) + faceCardDeltaY).xFromCenter()
-
     fun servantMatchRegion(card: CommandCard.Face) = when (card) {
         CommandCard.Face.A -> -1174
         CommandCard.Face.B -> -660

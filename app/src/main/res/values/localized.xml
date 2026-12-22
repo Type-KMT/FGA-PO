@@ -695,32 +695,24 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="fga_po_clipboard_no_text">No plain text in the clipboard.</string>
     <string name="fga_po_repair_command">Invalid command. Edit its text to repair it without losing the saved command.</string>
 
-    <!-- FGA-PO: local card-change template and NP transformation -->
-    <string name="fga_po_swap_enable">JP card-change icon detection (experimental)</string>
-    <string name="fga_po_swap_summary">Opt in for this battle config only. Uses a locally selected template; disabled by default. A validated match can change displayed Buster or Quick to effective Arts. Use MediaProjection and Accessibility only. If the image is missing or recognition is uncertain, stop before selecting cards.</string>
-    <string name="fga_po_swap_template_stored">A local template is stored on this device. Actual game recognition is not yet verified.</string>
-    <string name="fga_po_swap_template_missing">No local template. With icon detection enabled, the script stops instead of guessing.</string>
-    <string name="fga_po_swap_import">Select or replace the local JP icon PNG</string>
-    <string name="fga_po_swap_remove">Remove local template for all battle configs</string>
-    <string name="fga_po_swap_imported">Local template imported; recognition still needs device verification.</string>
-    <string name="fga_po_swap_removed">Local template removed.</string>
-    <string name="fga_po_swap_import_failed">Template unchanged or unavailable. Choose a small 720p 8-bit RGBA PNG with transparent background and a detailed opaque icon (8–136 × 8–120 pixels, up to 512 KiB).</string>
-    <string name="fga_po_swap_unverified">Card-change recognition could not be verified. Use the JP screen, a valid local icon PNG, and MediaProjection/Accessibility. No cards were selected.</string>
+    <!-- FGA-PO: NP transformation -->
     <string name="fga_po_np_transform_help">NP transformation check: 4^1 means the NP of field position 1 must transform the original party member 1; replace 4 with 5 or 6 for field position 2 or 3. If the expected post-NP identity is not verified, the script stops. Edit this marker as text.</string>
     <string name="fga_po_np_unverified">Cannot verify NP transformation for %1$s. The script stopped rather than guessing the new identity.</string>
 
     <!-- FGA-PO: paired local NP form portraits -->
     <string name="fga_po_np_pair_title">NP transformation portraits (local, experimental)</string>
-    <string name="fga_po_np_pair_help">Select original party position 1–6 and both before/after crops: opaque, distinct 20×40 pixel PNGs at 720p matching scale. The local pair is shared by configs and not exported. This does not prove recognition; the run must verify both forms.</string>
+    <string name="fga_po_np_pair_help">Select the original party position. Choose a local battle screenshot from before and after the NP (Attack button visible). Confirm both previews before saving. Only the matching crops are stored locally; neither screenshots nor portraits are included in exports.</string>
+    <string name="fga_po_np_unique_lineup">This battle only: I am on the first battle screen. Original position(s) %1$s are my own servants. No other member, including reserves and the borrowed support, has the same face as either form. Leave unchecked if unsure.</string>
+    <string name="fga_po_np_pair_field">Position on the field in both screenshots (left = 1)</string>
     <string name="fga_po_np_pair_stored">Both portraits stored for this party position.</string>
     <string name="fga_po_np_pair_missing">No portrait pair stored for this party position.</string>
     <string name="fga_po_np_pair_before">Select before-transformation portrait</string>
     <string name="fga_po_np_pair_before_ready">Before portrait selected; replace</string>
     <string name="fga_po_np_pair_after">Select after-transformation portrait</string>
     <string name="fga_po_np_pair_after_ready">After portrait selected; replace</string>
-    <string name="fga_po_np_pair_save">Save validated pair</string>
+    <string name="fga_po_np_pair_save">Confirm both portraits and save</string>
     <string name="fga_po_np_pair_saved">Both portraits saved locally.</string>
     <string name="fga_po_np_pair_remove">Remove stored pair for selected position</string>
     <string name="fga_po_np_pair_removed">Stored pair removed.</string>
-    <string name="fga_po_np_pair_invalid">Could not save this pair. Select two distinct, detailed opaque 20×40 PNG crops (64 KiB maximum each). Existing pairs are not replaced by an invalid import.</string>
+    <string name="fga_po_np_pair_invalid">Could not verify this portrait or pair. Use two different full landscape battle screenshots (PNG or JPEG), check the field position, and choose again. An invalid selection does not replace a saved pair.</string>
 </resources>

@@ -103,10 +103,7 @@ class Card @Inject constructor(
 
     fun clickCommandCards(cards: List<ParsedCard>, npUsage: NPUsage) {
         // Resolve all three choices before the first tap. Bypass normal priority, rearranging and NP spam.
-        if ((
-                npUsage.strictCards != null || npUsage.servantColors != null || npUsage.npTransformOwner != null ||
-                    battleConfig.cardSwapDetection
-                ) &&
+        if ((npUsage.strictCards != null || npUsage.servantColors != null || npUsage.npTransformOwner != null) &&
             (prefs.useRootForScreenshots || prefs.useShizuku)
         ) {
             throw AutoBattle.BattleExitException(AutoBattle.ExitReason.StrictCardRequiresAccessibility)
