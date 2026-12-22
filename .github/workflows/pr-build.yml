@@ -1,98 +1,81 @@
-name: PR Build
+name: FGA-PO verification
 
 on:
   pull_request:
-    paths-ignore:
-      - '.idea/**'
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/instructions/**'
-      - '.github/copilot-instructions.md'
-      - '.gitattributes'
-      - '.gitignore'
-      - '.coderabbit.yaml'
-      - '*.md'
-      - 'LICENSE'
-      - 'custom-game-area/**'
-      - 'wiki/**'
-      - 'docs/**'
-      - '.claude/**'
-      - '**/AGENTS.md'
+    branches: [main]
   workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name || github.run_id }}
+  group: fga-po-verification-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
-  JAVA_VERSION: 21
-  JAVA_DISTRO: 'temurin'
-  VERSION_CODE: '${{ github.run_number }}'
-  # Overrides the small heap committed in gradle.properties, which is sized so local
-  # builds can coexist with Android Studio. The Kotlin daemon inherits -Xmx and
-  # -XX:MaxMetaspaceSize from the Gradle daemon, so it does not need setting separately.
   GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC"'
 
 jobs:
-  build:
+  # Retain the *exact* upstream uses set until gh actions-lock can prune it.
+  # No mutable Action tag is executed, regardless of fork lockfile policy.
+  locked_upstream_references:
+    if: ${{ false }}
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
+      - uses: gradle/actions/setup-gradle@v6.5.0
+      - uses: actions/upload-artifact@v7.0.2
 
-      - name: Set up JDK ${{ env.JAVA_VERSION }}
-        uses: actions/setup-java@v6.3.0
-        with:
-          java-version: ${{ env.JAVA_VERSION }}
-          distribution: ${{ env.JAVA_DISTRO }}
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6.5.0
-
-      - name: Determine Version Name
+  build:
+    if: github.repository == 'Type-KMT/FGA-PO' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact public Git commit (no credentials)
         shell: bash
         run: |
-          VERSION_NAME=$VERSION_CODE
-          echo "FGA_VERSION_CODE=$VERSION_CODE" >>${GITHUB_ENV}
-          echo "FGA_VERSION_NAME=$VERSION_NAME" >>${GITHUB_ENV}
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$GITHUB_REPOSITORY" == Type-KMT/FGA-PO ]]
+          git init
+          git remote add origin "https://github.com/Type-KMT/FGA-PO.git"
+          git -c credential.helper= fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
 
-      - name: Run unit tests
-        run: ./gradlew test
-
-      - name: Build Android Package
-        run: ./gradlew assembleCi --parallel
-    
-      - name: Rename Artifacts
+      - name: Select hosted runner JDK 21 and Android SDK
+        shell: bash
         run: |
-          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
-            build_name="${{ github.run_number }}"
-          else
-            build_name="${{ github.event.pull_request.number }}-build-${{ github.run_number }}"
+          test -x "${JAVA_HOME_21_X64:?}/bin/java"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?}}"
+          if [[ ! -d "$sdk_root/platforms/android-37.1" ]]; then
+            sdkmanager "platforms;android-37.1"
           fi
 
-          mv app/build/outputs/apk/ci/app-ci.apk app/build/outputs/apk/ci/fga-pr-$build_name.apk
-          mv app/build/outputs/mapping/ci/mapping.txt app/build/outputs/apk/ci/fga-mapping-$build_name.txt
+      - name: Verify CI policy and manifest sources
+        run: python3 -m unittest discover -s tools -p 'test_*.py' -v
 
-          echo "FGA_APK_PATH=app/build/outputs/apk/ci/fga-pr-$build_name.apk" >>${GITHUB_ENV}
-          echo "FGA_MAPPING_PATH=app/build/outputs/apk/ci/fga-mapping-$build_name.txt" >>${GITHUB_ENV}
+      - name: Compile and test
+        run: ./gradlew :scripts:test :app:testCiUnitTest :prefs:testCiUnitTest :app:compileDebugKotlin
 
-          echo "FGA_APK_ARTIFACT_NAME=FGA-apk-PR-$build_name" >>${GITHUB_ENV}
-          echo "FGA_MAPPING_ARTIFACT_NAME=FGA-mapping-PR-$build_name" >>${GITHUB_ENV}
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: ${{ env.FGA_APK_ARTIFACT_NAME }}
-          path: ${{ env.FGA_APK_PATH }}
-
-      - name: Upload De-obfuscation mapping file
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: ${{ env.FGA_MAPPING_ARTIFACT_NAME }}
-          path: ${{ env.FGA_MAPPING_PATH }}
-
-      # Runs last so that a formatting failure still leaves the PR with a test result and an APK.
-      - name: Check formatting
-        if: ${{ !cancelled() }}
+      - name: Verify Kotlin formatting
         run: ./gradlew spotlessCheck
 
+      - name: Run Android lint
+        run: ./gradlew lint
+
+      - name: Build unsigned Release and check APK
+        run: |
+          ./gradlew :app:assembleRelease
+          python3 tools/verify_release_apk.py app/build/outputs/apk/release/app-release-unsigned.apk --report apk-verification.txt
+          cat apk-verification.txt >> "$GITHUB_STEP_SUMMARY"
+
+      # Public workflow runs expose downloadable artifacts to other users.
+      # Do not upload APKs, mappings or settings; record only count/hash evidence.
+      - name: Record test summary
+        if: ${{ !cancelled() }}
+        run: python3 tools/record_test_summary.py >> "$GITHUB_STEP_SUMMARY"

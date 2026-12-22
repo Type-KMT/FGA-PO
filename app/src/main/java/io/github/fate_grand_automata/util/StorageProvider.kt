@@ -36,22 +36,45 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
             ?: throw KnownException(KnownException.Reason.CouldNotCreateFile(name))
 
     val resolver: ContentResolver = context.contentResolver
-    private var dirRoot: DocumentFile? = null
+    private var selectedRoot: DocumentFile? = null
+
+    // A shared SAF grant does not isolate folders by applicationId. Keep this fork's
+    // files below a dedicated child even if both apps select the same parent.
+    private val storageDirectoryName = when (BuildConfig.APPLICATION_ID) {
+        "io.github.typekmt.fga.po" -> "FGA-PO"
+        "io.github.typekmt.fga.po.test" -> "FGA-PO-test"
+        "io.github.typekmt.fga.po.debug" -> "FGA-PO-ci"
+        else -> error("Unexpected FGA-PO application ID")
+    }
+    private val dirRoot: DocumentFile?
+        get() = selectedRoot?.findFile(storageDirectoryName)?.takeIf { it.isDirectory }
+
+    private val writableRoot: DocumentFile
+        get() {
+            val existing = selectedRoot?.findFile(storageDirectoryName)
+            if (existing != null) {
+                return existing.takeIf { it.isDirectory }
+                    ?: throw KnownException(KnownException.Reason.CouldNotCreateDirectory(storageDirectoryName))
+            }
+            return selectedRoot.getOrCreateDir(storageDirectoryName)
+                .takeIf { it.isDirectory && it.name == storageDirectoryName }
+                ?: throw KnownException(KnownException.Reason.CouldNotCreateDirectory(storageDirectoryName))
+        }
 
     val mimeAny = "*/*"
     val mimePng = "image/png"
 
     val rootDirName
-        get() = dirRoot?.name
+        get() = selectedRoot?.name?.let { "$it/$storageDirectoryName" }
 
     val rootUri
-        get() = dirRoot?.uri
+        get() = selectedRoot?.uri
 
     private val recordingFile: DocumentFile
         get() {
             val sdf = SimpleDateFormat("yyyy-MM-dd-HH-mm-ss", Locale.getDefault())
             val timeString = sdf.format(Date())
-            return dirRoot.getOrCreateFile("record-$timeString.mp4")
+            return writableRoot.getOrCreateFile("record-$timeString.mp4")
         }
 
     val recordingFileDescriptor
@@ -81,13 +104,13 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
         prefsCore.dirRoot.set(rootUri.toString())
         resolver.takePersistableUriPermission(rootUri, persistablePermission)
 
-        dirRoot = DocumentFile.fromTreeUri(context, rootUri)
+        selectedRoot = DocumentFile.fromTreeUri(context, rootUri)
     }
 
     init {
         prefsCore.dirRoot.get().let { dir ->
             if (dir.isNotBlank()) {
-                dirRoot = DocumentFile.fromTreeUri(context, dir.toUri())
+                selectedRoot = DocumentFile.fromTreeUri(context, dir.toUri())
             }
         }
     }
@@ -114,7 +137,7 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
     fun markSupportImagesExtracted() = prefsCore.supportImagesExtractedVersion.set(BuildConfig.VERSION_CODE)
 
     private val supportImageFolder
-        get() = dirRoot.getOrCreateDir(supportFolderName)
+        get() = writableRoot.getOrCreateDir(supportFolderName)
 
     private val supportServantFolder
         get() = supportImageFolder.getOrCreateDir("servant")
@@ -165,7 +188,7 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
         .filterNot { it.lowercase().contains("nomedia") }
 
     private val dropsFolder
-        get() = dirRoot.getOrCreateDir("drops")
+        get() = writableRoot.getOrCreateDir("drops")
 
     override fun dropScreenshot(patterns: List<Pattern>) {
         val sdf = SimpleDateFormat("yyyy-MM-dd-hh-mm-ss", Locale.getDefault())
@@ -189,7 +212,7 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
     }
 
     private val bondFolder
-        get() = dirRoot.getOrCreateDir("bond")
+        get() = writableRoot.getOrCreateDir("bond")
 
     override fun dropBondScreenShot(pattern: Pattern, server: GameServer) {
         val sdf = SimpleDateFormat("yyyy-MM-dd-hh-mm-ss", Locale.getDefault())
@@ -210,7 +233,7 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
     override fun dump(name: String, image: Pattern) {
         image.use {
             if (BuildConfig.DEBUG) {
-                val file = dirRoot
+                val file = writableRoot
                     .getOrCreateDir("dump")
                     .getOrCreateFile(name)
 
