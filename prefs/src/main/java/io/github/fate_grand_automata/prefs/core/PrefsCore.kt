@@ -3,10 +3,12 @@ package io.github.fate_grand_automata.prefs.core
 import android.content.Context
 import com.fredporciuncula.flow.preferences.Serializer
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.fate_grand_automata.prefs.BattleConfigImport
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.lib_automata.Location
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -31,6 +33,25 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
     )
 
     val battleConfigList = maker.stringSet("autoskill_list")
+
+    private val indexPrefs = maker.prefs
+
+    // Keep ordinary adds/deletes and the final import publication on one read-modify-write lock.
+    internal fun updateBattleConfigList(change: (Set<String>) -> Set<String>) = synchronized(indexPrefs) {
+        battleConfigList.set(change(battleConfigList.get()))
+    }
+
+    fun importBattleConfigs(configs: List<Map<String, Any>>) = BattleConfigImport.publish(
+        configs,
+        indexPrefs,
+        battleConfigList.key,
+        newId = { UUID.randomUUID().toString() },
+        file = { context.getSharedPreferences(it, Context.MODE_PRIVATE) },
+        validate = { id ->
+            BattleConfigCore.validateImported(id, context.getSharedPreferences(id, Context.MODE_PRIVATE))
+        },
+        discard = { context.deleteSharedPreferences(it) },
+    )
 
     val storySkip = maker.bool("story_skip")
     val withdrawEnabled = maker.bool("withdraw_enabled")

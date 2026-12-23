@@ -24,6 +24,7 @@
     <string name="battle_config_list_export_all">"Export all"</string>
     <string name="battle_config_list_delete">"Delete"</string>
     <string name="battle_config_list_export_failed">"Failed to export %d item(s)"</string>
+    <string name="battle_config_list_import_batch_failed">"Could not import the selection. Check file access and choose valid battle configuration (.fga) files."</string>
     <string name="battle_config_list_import_failed">"Import Failed for %d item(s)"</string>
     <string name="battle_config_list_delete_confirm_title">"Confirm Deletion"</string>
     <string name="battle_config_list_delete_confirm_message">"Are you sure you want to delete %d configuration(s)?"</string>

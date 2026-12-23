@@ -26,13 +26,27 @@ private val spamJson = Json {
     encodeDefaults = true
 }
 
-class BattleConfigCore(val id: String, val context: Context) {
-    val sharedPrefs: SharedPreferences = context.getSharedPreferences(
-        id,
-        Context.MODE_PRIVATE,
-    )
+class BattleConfigCore private constructor(
+    val id: String,
+    val sharedPrefs: SharedPreferences,
+    onPrefCreated: ((Pref<*>) -> Unit)? = null,
+) {
+    constructor(id: String, context: Context) : this(id, context.getSharedPreferences(id, Context.MODE_PRIVATE))
 
-    private val maker = PrefMaker(sharedPrefs)
+    companion object {
+        internal fun validateImported(id: String, sharedPrefs: SharedPreferences) {
+            var recognized = false
+            BattleConfigCore(id, sharedPrefs) { pref ->
+                if (pref.isSet()) {
+                    pref.get()
+                    recognized = true
+                }
+            }
+            require(recognized) { "Not a battle config" }
+        }
+    }
+
+    private val maker = PrefMaker(sharedPrefs, onPrefCreated)
 
     fun import(map: Map<String, *>) = sharedPrefs.edit {
         import(map)

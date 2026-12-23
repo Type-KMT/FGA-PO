@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.BattleConfigFile
+import io.github.fate_grand_automata.prefs.BattleConfigImport
 import io.github.fate_grand_automata.prefs.core.BattleConfigCore
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.enums.GameServer
@@ -16,6 +17,7 @@ import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.util.toggle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -31,7 +33,8 @@ import java.util.UUID
 import javax.inject.Inject
 
 @HiltViewModel
-class BattleConfigListViewModel @Inject constructor(prefsCore: PrefsCore, val prefs: IPreferences) : ViewModel() {
+class BattleConfigListViewModel @Inject constructor(private val prefsCore: PrefsCore, val prefs: IPreferences) :
+    ViewModel() {
     /** A config with the server and name it is sorted by, and the notes it can be searched by. */
     data class Item(val config: BattleConfigCore, val server: GameServer?, val name: String, val notes: String) {
         fun matches(query: String) = name.contains(query, ignoreCase = true) || notes.contains(query, ignoreCase = true)
@@ -126,18 +129,12 @@ class BattleConfigListViewModel @Inject constructor(prefsCore: PrefsCore, val pr
             val configs = configsToExport()
 
             configs.forEach { battleConfig ->
-                val json = BattleConfigFile.encode(battleConfig.export())
-
                 try {
-                    dir?.createFile("*/*", "${battleConfig.name}.fga")
-                        ?.uri
-                        ?.let { uri ->
-                            resolver.openOutputStream(uri)?.use { outStream ->
-                                outStream.writer().use { it.write(json) }
-                            }
-                        }
+                    val json = BattleConfigFile.encode(battleConfig.export())
+                    val uri = checkNotNull(dir?.createFile("application/octet-stream", "${battleConfig.name}.fga")?.uri)
+                    checkNotNull(resolver.openOutputStream(uri)).bufferedWriter().use { it.write(json) }
                 } catch (e: Exception) {
-                    Timber.e(e, "Failed to export")
+                    Timber.w("Battle config export failed: %s", e.javaClass.simpleName)
                     ++failed
                 }
             }
@@ -149,7 +146,14 @@ class BattleConfigListViewModel @Inject constructor(prefsCore: PrefsCore, val pr
     fun exportBattleConfigs(context: Context, dirUri: Uri?) {
         if (dirUri != null) {
             viewModelScope.launch {
-                val result = exportAsync(dirUri, context)
+                val result = try {
+                    exportAsync(dirUri, context)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Toast.makeText(context, R.string.battle_config_item_export_failed, Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
 
                 if (result.failureCount > 0) {
                     val msg = context.getString(R.string.battle_config_list_export_failed, result.failureCount)
@@ -159,44 +163,23 @@ class BattleConfigListViewModel @Inject constructor(prefsCore: PrefsCore, val pr
         }
     }
 
-    private suspend fun importAsync(uris: List<Uri>, context: Context): ImportExportResult {
-        var failed = 0
-
-        withContext(Dispatchers.IO) {
-            uris.forEach { uri ->
-                try {
-                    val json = context.contentResolver.openInputStream(uri)?.use { inStream ->
-                        inStream.use {
-                            it.reader().readText()
-                        }
-                    }
-
-                    if (json != null) {
-                        val values = BattleConfigFile.decode(json)
-                        val guid = UUID.randomUUID().toString()
-
-                        // The config enters the list only once it has its data, so the editor never deletes it as unnamed
-                        prefs.forBattleConfig(guid).import(values)
-                        prefs.addBattleConfig(guid)
-                    }
-                } catch (e: Exception) {
-                    ++failed
-                    Timber.e(e, "Import Failed")
-                }
-            }
-        }
-
-        return ImportExportResult(failed)
-    }
-
     fun importBattleConfigs(context: Context, uris: List<Uri>) {
+        if (uris.isEmpty()) return
         viewModelScope.launch {
-            val result = importAsync(uris, context)
-
-            if (result.failureCount > 0) {
-                val msg = context.getString(R.string.battle_config_list_import_failed, result.failureCount)
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT)
-                    .show()
+            try {
+                withContext(Dispatchers.IO) {
+                    BattleConfigImport.run(
+                        uris.distinct(),
+                        open = { context.contentResolver.openInputStream(it) },
+                        save = prefsCore::importBattleConfigs,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Do not log URI paths or values from personal configs.
+                Timber.w("Battle config import failed: %s", e.javaClass.simpleName)
+                Toast.makeText(context, R.string.battle_config_list_import_batch_failed, Toast.LENGTH_LONG).show()
             }
         }
     }
