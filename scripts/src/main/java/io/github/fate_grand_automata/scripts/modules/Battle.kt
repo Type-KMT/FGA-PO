@@ -6,6 +6,7 @@ import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.models.NPUsage
 import io.github.fate_grand_automata.scripts.models.ParsedCard
 import io.github.fate_grand_automata.scripts.models.Skill
+import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.lib_automata.dagger.ScriptScope
@@ -57,7 +58,11 @@ class Battle @Inject constructor(
 
     fun isIdle() = images[Images.BattleScreen] in locations.battle.screenCheckRegion
 
-    fun clickAttack(strictOwner: Boolean = false, strictColors: Boolean = false): List<ParsedCard> {
+    fun clickAttack(
+        strictOwner: Boolean = false,
+        strictColors: Boolean = false,
+        aokoQbOwner: TeamSlot? = null,
+    ): List<ParsedCard> {
         locations.battle.attackClick.click()
 
         // Wait for Attack button to disappear
@@ -65,7 +70,7 @@ class Battle @Inject constructor(
 
         prefs.waitBeforeCards.wait()
 
-        return card.readCommandCards(strictOwner, strictColors)
+        return card.readCommandCards(strictOwner, strictColors, aokoQbOwner)
     }
 
     fun performBattle() {
@@ -89,7 +94,13 @@ class Battle @Inject constructor(
             clickAttack(strictOwner = npUsage.strictCards.owner != null, strictColors = true)
         } else if (npUsage.npTransformOwner != null) {
             // No automatic shuffle may intervene between the recorded roster and the declared NP.
-            clickAttack(strictOwner = true)
+            clickAttack(
+                strictOwner = true,
+                strictColors = npUsage.aokoNpQb,
+                aokoQbOwner = npUsage.npTransformOwner.takeIf {
+                    npUsage.aokoNpQb
+                },
+            )
         } else {
             val ownerCheck = npUsage.servantColors != null
             clickAttack(strictOwner = ownerCheck).takeUnless { shouldShuffle(it, npUsage) }

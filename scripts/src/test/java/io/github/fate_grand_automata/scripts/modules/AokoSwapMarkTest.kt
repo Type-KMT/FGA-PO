@@ -1,0 +1,76 @@
+package io.github.fate_grand_automata.scripts.modules
+
+import io.github.fate_grand_automata.scripts.IFgoAutomataApi
+import io.github.fate_grand_automata.scripts.Images
+import io.github.fate_grand_automata.scripts.enums.GameServer
+import io.github.fate_grand_automata.scripts.models.CommandCard
+import io.github.lib_automata.Match
+import io.github.lib_automata.Pattern
+import io.github.lib_automata.Region
+import io.github.lib_automata.Size
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class AokoSwapMarkTest {
+    // Synthetic intensities, no game pixels. Exercise the production entry point including the
+    // moving label anchor, uncertain/obscured evidence, bounds, and sign of the threshold.
+    private fun classify(
+        profile: Map<Int, Int>,
+        anchor: Region? = Region(54, 12, 89, 26),
+        server: GameServer = GameServer.Jp.Original,
+    ): AokoSwapMark {
+        val api = mockk<IFgoAutomataApi>(relaxed = true)
+        val buster = mockk<Pattern>(relaxed = true)
+        val roi = mockk<Pattern>(relaxed = true)
+        val source = Region(0, 0, 512, 200)
+        every { api.prefs.gameServer } returns server
+        every { api.prefs.platformPrefs.minSimilarity } returns 0.8
+        every { api.images[Images.Buster] } returns buster
+        every { buster.width } returns 89
+        every { buster.height } returns 26
+        every { api.locations.attack.typeRegion(CommandCard.Face.E) } returns source
+        every { with(api) { source.getPattern() } } returns roi
+        every { roi.width } returns 256
+        every { roi.height } returns 100
+        every { roi.findBestMatch(buster, 0.88) } returns anchor?.let { Match(it, 0.96) }
+        every { roi.crop(any()) } answers {
+            val area = firstArg<Region>()
+            val level = profile.getValue(area.x - requireNotNull(anchor).x)
+            val mean = mockk<Pattern>(relaxed = true)
+            every { mean.threshold(any()) } answers {
+                val white = level > firstArg<Double>() * 255
+                mockk<Pattern>(relaxed = true).also { every { it.isWhite() } returns white }
+            }
+            mockk<Pattern>(relaxed = true).also { every { it.resize(Size(1, 1)) } returns mean }
+        }
+        val result = api.aokoSwapMark(CommandCard.Face.E)
+        if (server is GameServer.Jp) verify(exactly = 1) { roi.close() }
+        return result
+    }
+
+    private val ring = mapOf(112 to 155, 123 to 145, 103 to 140, 97 to 125, 110 to 24)
+    private val plain = mapOf(112 to 67, 123 to 40, 103 to 40, 97 to 70, 110 to 30)
+
+    @Test
+    fun anchoredRingAndClearAreSeparate() {
+        assertEquals(AokoSwapMark.PRESENT, classify(ring))
+        assertEquals(AokoSwapMark.CLEAR, classify(plain, Region(36, 30, 89, 26)))
+    }
+
+    @Test
+    fun partialOrOccludedRingIsUnknownNotClear() {
+        assertEquals(AokoSwapMark.UNKNOWN, classify(ring + (103 to 34)))
+        assertEquals(AokoSwapMark.UNKNOWN, classify(ring + (110 to 100)))
+        assertEquals(AokoSwapMark.UNKNOWN, classify(plain + (123 to 80)))
+    }
+
+    @Test
+    fun missingAnchorClippedProbeOrUncalibratedServerIsUnknown() {
+        assertEquals(AokoSwapMark.UNKNOWN, classify(ring, null))
+        assertEquals(AokoSwapMark.UNKNOWN, classify(ring, Region(156, 0, 89, 26)))
+        assertEquals(AokoSwapMark.UNKNOWN, classify(ring, server = GameServer.En.Original))
+    }
+}

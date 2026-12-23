@@ -90,6 +90,8 @@ private fun AutoBattle.ExitReason.text(): String = when (this) {
         cause?.message.orEmpty(),
     )
 
+    AutoBattle.ExitReason.AokoNpFollowUpUnverified -> stringResource(R.string.fga_po_aoko_qb_unverified)
+
     is AutoBattle.ExitReason.NpTransformationUnverified -> stringResource(R.string.fga_po_np_unverified, expected)
 
     is AutoBattle.ExitReason.StrictCardSelectionFailed -> stringResource(R.string.fga_po_strict_failure, order)

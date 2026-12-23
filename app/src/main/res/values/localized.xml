@@ -701,7 +701,8 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="fga_po_repair_command">Invalid command. Edit its text to repair it without losing the saved command.</string>
 
     <!-- FGA-PO: NP transformation -->
-    <string name="fga_po_np_transform_help">4^1 uses the NP at field position 1 for the transforming servant originally in party position 1. Use 5 or 6 for field position 2 or 3. On the next turn, &amp;1qab selects that member’s Quick, Arts and Buster cards in order.</string>
+    <string name="fga_po_np_transform_help">4^1 uses the NP at field position 1 for the transforming servant originally in party position 1. Use 5 or 6 for field position 2 or 3. On the next turn, &amp;1qab selects that member’s Quick, Arts and Buster cards in order. For Aoko’s NP → Quick → unchanged Buster, use 4^1!qb instead.</string>
+    <string name="fga_po_aoko_qb_unverified">No cards were tapped: could not identify Quick and both of the selected servant’s Busters, including which one changes to Arts. Check the hand and the party position.</string>
     <string name="fga_po_np_unverified">Could not identify the party member for the transforming NP (%1$s). Check the original party position and which field position uses the NP.</string>
 
     <!-- FGA-PO: paired local NP form portraits -->

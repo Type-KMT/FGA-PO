@@ -237,7 +237,11 @@ class AutoSkillCommand private constructor(val stages: List<List<List<AutoSkillA
                                 try {
                                     queue.remove()
                                     val owner = TeamSlot.list[queue.remove().digitToInt() - 1]
-                                    require(queue.isEmpty()) { "NP transformation must be terminal" }
+                                    val suffix = queue.joinToString("")
+                                    require(suffix.isEmpty() || suffix.equals("!qb", ignoreCase = true)) {
+                                        "Expected a terminal transformation marker, for example 4^1 or 4^1!qb"
+                                    }
+                                    queue.clear()
                                     val attack = actions.lastOrNull() as? AutoSkillAction.Atk
                                     require(
                                         attack != null && attack.nps.size == 1 &&
@@ -245,7 +249,8 @@ class AutoSkillCommand private constructor(val stages: List<List<List<AutoSkillA
                                             actions.filterIsInstance<AutoSkillAction.Atk>()
                                                 .count { it != AutoSkillAction.Atk.noOp() } == 1,
                                     ) { "NP transformation requires exactly one preceding NP" }
-                                    actions[actions.lastIndex] = attack.copy(npTransformOwner = owner)
+                                    actions[actions.lastIndex] =
+                                        attack.copy(npTransformOwner = owner, aokoNpQb = suffix.isNotEmpty())
                                     continue
                                 } catch (e: Exception) {
                                     throw AutoBattle.BattleExitException(

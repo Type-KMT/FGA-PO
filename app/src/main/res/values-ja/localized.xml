@@ -716,7 +716,8 @@ Shizukuアプリでサービスを開始してください。
     <string name="fga_po_repair_command">無効なコマンドです。保存済みの内容を失わないよう、テキストで修正してください。</string>
 
     <!-- FGA-PO: NP transformation -->
-    <string name="fga_po_np_transform_help">4^1 は前衛1番の宝具で、元編成1番のサーヴァントが変身する指定です。前衛2番・3番の宝具は5・6を使います。次のターンの &amp;1qab で同じサーヴァントのQ→A→Bを選びます。</string>
+    <string name="fga_po_np_transform_help">4^1 は前衛1番の宝具で、元編成1番のサーヴァントが変身する指定です。前衛2番・3番の宝具は5・6を使います。次のターンの &amp;1qab で同じサーヴァントのQ→A→Bを選びます。 青子の宝具→Q→変化しないBを選ぶには、4^1 の代わりに 4^1!qb を使います。</string>
+    <string name="fga_po_aoko_qb_unverified">カードは押していません。対象のQとB2枚、どちらのBに交換マークがあるかを確定できませんでした。配札と編成番号を確認してください。</string>
     <string name="fga_po_np_unverified">変身宝具の対象（%1$s）を識別できず停止しました。元の編成番号と、宝具を使う前衛位置を確認してください。</string>
 
     <!-- FGA-PO: paired local NP form portraits -->

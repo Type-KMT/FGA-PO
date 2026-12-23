@@ -5,7 +5,9 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import io.github.fate_grand_automata.SupportImageKind
+import java.io.InputStream
 import java.io.OutputStream
+import java.util.UUID
 
 /**
  * Writes many support images of one [kind] into [folderUri], listing each folder only once.
@@ -36,6 +38,72 @@ class SupportImageWriter(
 
         return resolver.openOutputStream(fileUri)
             ?: throw KnownException(KnownException.Reason.CouldNotOpenSupportFileForWriting(kind, name))
+    }
+
+    /** Default extraction never opens an existing file for writing. Manual image saves still use [write]. */
+    internal fun extractMissing(name: String, asset: () -> InputStream) {
+        val parts = name.split('/')
+        require(parts.size in 1..2 && parts.none { it.isBlank() || it == "." || it == ".." || '\\' in it })
+        val parent = if (parts.size == 2) exactFolder(parts.first()) else folderUri
+        val fileName = parts.last()
+        val children = listings.getOrPut(parent) { listChildren(parent) }
+        children[fileName]?.let {
+            check(!it.isDirectory) { "Directory blocks a default support image" }
+            return
+        }
+
+        // StorageProvider excludes names containing "nomedia" from selection and recognition.
+        // Even if the process dies mid-copy, the partial document is never a template.
+        val stagingName = "fga-nomedia-${UUID.randomUUID()}.png"
+        var staged = DocumentsContract.createDocument(resolver, parent, "image/png", stagingName)
+            ?: throw KnownException(KnownException.Reason.CouldNotCreateFile(fileName))
+        try {
+            check(displayName(staged) == stagingName) { "Provider changed the temporary file name" }
+            copyAndVerifySupportImage(
+                asset,
+                { checkNotNull(resolver.openOutputStream(staged)) },
+                { checkNotNull(resolver.openInputStream(staged)) },
+            )
+            // A user or another process could have created this name since the first listing.
+            val existing = listChildren(parent)[fileName]
+            if (existing != null) {
+                check(!existing.isDirectory)
+                check(DocumentsContract.deleteDocument(resolver, staged))
+                children[fileName] = existing
+                return
+            }
+            staged = checkNotNull(DocumentsContract.renameDocument(resolver, staged, fileName)) {
+                "Provider does not support publishing complete support images"
+            }
+            check(displayName(staged) == fileName) { "Provider changed the destination name" }
+            children[fileName] = Child(staged, false)
+        } catch (failure: Throwable) {
+            try {
+                check(DocumentsContract.deleteDocument(resolver, staged)) { "Could not clean temporary document" }
+            } catch (cleanup: Exception) {
+                failure.addSuppressed(cleanup)
+            }
+            throw failure
+        }
+    }
+
+    private fun displayName(uri: Uri): String? =
+        resolver.query(uri, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+
+    private fun exactFolder(name: String): Uri {
+        val children = listings.getOrPut(folderUri) { listChildren(folderUri) }
+        children[name]?.let {
+            check(it.isDirectory) { "File blocks a default support folder" }
+            return it.uri
+        }
+        val created = DocumentsContract.createDocument(resolver, folderUri, Document.MIME_TYPE_DIR, name)
+            ?: throw KnownException(KnownException.Reason.CouldNotCreateDirectory(name))
+        // Never recursively delete a directory; a different client might have put files in it.
+        check(displayName(created) == name) { "Provider changed the destination folder name" }
+        children[name] = Child(created, true)
+        return created
     }
 
     private fun getOrCreate(parentUri: Uri, name: String, isDirectory: Boolean): Uri {
@@ -79,7 +147,7 @@ class SupportImageWriter(
         )
 
         val children = mutableMapOf<String, Child>()
-        resolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+        checkNotNull(resolver.query(childrenUri, projection, null, null, null)).use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
             val nameColumn = cursor.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
             val mimeTypeColumn = cursor.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
