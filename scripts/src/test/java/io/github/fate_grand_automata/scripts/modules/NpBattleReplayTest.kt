@@ -34,6 +34,7 @@ class NpBattleReplayTest {
         var support: FieldSlot? = null
         val infoOpened = mutableListOf<FieldSlot>()
         private var info: FieldSlot? = null
+        var onCapture: () -> Unit = {}
 
         private fun key(pattern: Pattern) = keys[pattern]
         private fun pattern(key: String): Pattern = mockk<Pattern>(relaxed = true).also { keys[it] = key }
@@ -77,7 +78,10 @@ class NpBattleReplayTest {
             }
         }
 
-        override fun <T> useSameSnapIn(block: () -> T): T = block()
+        override fun <T> useSameSnapIn(block: () -> T): T {
+            onCapture()
+            return block()
+        }
         override fun Duration.wait(applyMultiplier: Boolean) = Unit
         override fun Location.click(times: Int) {
             openers[this]?.let {
@@ -225,6 +229,49 @@ class NpBattleReplayTest {
         screen.party[FieldSlot.A] = "replacement"
         assertFailsWith<AutoBattle.BattleExitException> { tracker.resolvePendingNpTransformation() }
         assertEquals(listOf(FieldSlot.A, FieldSlot.B, FieldSlot.C), screen.infoOpened)
+        tracker.close()
+    }
+
+    @Test
+    fun anObservedGapInsideRefreshDoesNotEnrollAnUnknownReplacement() {
+        val screen = Screen()
+        val tracker = ServantTracker(screen, mockk(relaxed = true), command)
+        tracker.beginTurn()
+        tracker.prepareNpTransformation(usage(0))
+        tracker.armNpTransformation(usage(0), setOf(CommandCard.NP.A))
+        var captures = 0
+        screen.onCapture = {
+            when (captures++) {
+                0 -> screen.party.remove(FieldSlot.A)
+                else -> screen.party[FieldSlot.A] = "unknown reserve"
+            }
+        }
+        val error = assertFailsWith<AutoBattle.BattleExitException> { tracker.resolvePendingNpTransformation() }
+        assertEquals(AutoBattle.ExitReason.NpTransformationUnverified::class, error.reason::class)
+        assertEquals(2, captures)
+        assertEquals(listOf(FieldSlot.A, FieldSlot.B, FieldSlot.C), screen.infoOpened)
+        assertEquals(1, tracker.checkImages.getValue(TeamSlot.A).checkImage.size)
+        tracker.close()
+    }
+
+    @Test
+    fun positiveReturnOfOriginalOwnerAfterOneMissingFrameAllowsTheActualChange() {
+        val screen = Screen()
+        val tracker = ServantTracker(screen, mockk(relaxed = true), command)
+        tracker.beginTurn()
+        tracker.prepareNpTransformation(usage(0))
+        tracker.armNpTransformation(usage(0), setOf(CommandCard.NP.A))
+        var captures = 0
+        screen.onCapture = {
+            when (captures++) {
+                0 -> screen.party.remove(FieldSlot.A)
+                1 -> screen.party[FieldSlot.A] = "base"
+                else -> screen.party[FieldSlot.A] = "super"
+            }
+        }
+        tracker.resolvePendingNpTransformation()
+        assertEquals(listOf(FieldSlot.A, FieldSlot.B, FieldSlot.C, FieldSlot.A), screen.infoOpened)
+        assertEquals(2, tracker.checkImages.getValue(TeamSlot.A).checkImage.size)
         tracker.close()
     }
 }

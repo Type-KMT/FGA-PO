@@ -84,7 +84,7 @@ class Battle @Inject constructor(
             battleConfig.raidTurnDelaySeconds.seconds.wait()
         }
 
-        servantTracker.beginTurn()
+        servantTracker.beginTurn(state.stage, state.turn)
 
         val npUsage = autoSkill.execute(state.stage, state.turn)
         skillSpam.spamSkills()
