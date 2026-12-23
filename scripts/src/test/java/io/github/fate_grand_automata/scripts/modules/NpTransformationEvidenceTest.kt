@@ -87,4 +87,49 @@ class NpTransformationEvidenceTest {
         assertFalse(ticket.canRefresh(after, armed = false, sawDeparture = false))
         assertFalse(ticket.canRefresh(after, armed = true, sawDeparture = true))
     }
+
+    @Test
+    fun oneWitnessAndTheNamedOwnerSufficeButAnUnreadableAllyIsNeverAName() {
+        val lineup = roster + (FieldSlot.C to TeamSlot.C)
+        val pre = lineup.mapValues { setOf(it.value) }
+        for (missing in listOf(FieldSlot.B, FieldSlot.C)) {
+            for (frame in listOf(pre - missing, pre + (missing to emptySet()))) {
+                val t = assertNotNull(NpTransformationTicket.prepare(FieldSlot.A, TeamSlot.A, lineup, frame))
+                assertEquals(lineup, t.roster)
+                assertFalse(t.canRefresh(frame + (FieldSlot.A to emptySet()), true, false))
+                assertTrue(t.canRefresh(frame + (FieldSlot.A to emptySet()), true, false, learning = false))
+                assertTrue(t.canRefresh(pre + (FieldSlot.A to emptySet()), true, false))
+                assertFalse(t.canRefresh(frame + (missing to setOf(TeamSlot.F)), true, false))
+                assertFalse(t.canRefresh(frame + (missing to setOf(TeamSlot.A)), true, false))
+            }
+        }
+        assertNull(NpTransformationTicket.prepare(FieldSlot.A, TeamSlot.A, lineup, pre - FieldSlot.B - FieldSlot.C))
+        assertNull(NpTransformationTicket.prepare(FieldSlot.A, TeamSlot.A, lineup, pre - FieldSlot.A))
+    }
+
+    @Test
+    fun ticketDoesNotShrinkTheRosterAndRejectsAmbiguousInitialIdentities() {
+        val mutable = roster.toMutableMap()
+        val t = assertNotNull(NpTransformationTicket.prepare(FieldSlot.A, TeamSlot.A, mutable, before))
+        mutable.remove(FieldSlot.B)
+        assertEquals(roster, t.roster)
+        assertNull(NpTransformationTicket.fromRoster(FieldSlot.A, TeamSlot.A, roster + (FieldSlot.B to TeamSlot.A)))
+        assertNull(
+            NpTransformationTicket.fromRoster(FieldSlot.A, TeamSlot.A, roster + (FieldSlot.C to TeamSlot.Unknown)),
+        )
+        assertFalse(t.canPrepare(before + (FieldSlot.C to emptySet())))
+        assertTrue(t.contradicts(before + (FieldSlot.B to setOf(TeamSlot.D))))
+        assertFalse(t.canRefresh(mapOf(FieldSlot.B to setOf(TeamSlot.B)), true, false))
+    }
+
+    @Test
+    fun onlyAttackWithStrictQbCanDeferMissingCompanionBadgesToTheHandAndNpCheck() {
+        val t = ticket
+        val onlyOwner = before - FieldSlot.B
+        assertTrue(t.canPrepare(onlyOwner, strictQb = true))
+        assertFalse(t.canPrepare(onlyOwner, strictQb = false))
+        assertFalse(t.canPrepare(onlyOwner + (FieldSlot.A to emptySet()), strictQb = true))
+        assertFalse(t.canPrepare(onlyOwner + (FieldSlot.B to setOf(TeamSlot.D)), strictQb = true))
+        assertFalse(t.canRefresh(onlyOwner + (FieldSlot.A to emptySet()), true, false))
+    }
 }
