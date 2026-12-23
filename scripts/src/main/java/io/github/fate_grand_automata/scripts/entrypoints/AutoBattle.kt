@@ -75,6 +75,8 @@ class AutoBattle @Inject constructor(
         class CardPriorityParseError(val msg: String) : ExitReason()
         class StrictCardSelectionFailed(val order: String) : ExitReason()
         data object StrictCardRequiresAccessibility : ExitReason()
+        object AokoNpFollowUpUnverified : ExitReason()
+
         class NpTransformationUnverified(val expected: String) : ExitReason()
         data object Paused : ExitReason()
         data object StopAfterThisRun : ExitReason()

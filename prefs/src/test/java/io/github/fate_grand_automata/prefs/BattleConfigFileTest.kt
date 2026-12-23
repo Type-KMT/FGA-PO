@@ -50,6 +50,12 @@ class BattleConfigFileTest {
     }
 
     @Test
+    fun `JP Aoko follow up survives export and import without altering wave boundaries`() {
+        val command = "a14^1!qb,#,&1qab,#,&1qab"
+        assertThat(roundTrip(mapOf("autoskill_cmd" to command))["autoskill_cmd"]).isEqualTo(command)
+    }
+
+    @Test
     fun `legacy commands preserve their original text`() {
         val command = "a1b2c3,0,#,d"
         assertThat(roundTrip(mapOf("autoskill_cmd" to command))["autoskill_cmd"]).isEqualTo(command)

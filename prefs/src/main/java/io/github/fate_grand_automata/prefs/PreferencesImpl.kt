@@ -142,9 +142,7 @@ class PreferencesImpl @Inject constructor(val prefs: PrefsCore, private val comp
 
     @Synchronized
     override fun addBattleConfig(id: String): IBattleConfig {
-        battleConfigList = battleConfigList
-            .toMutableSet()
-            .apply { add(id) }
+        prefs.updateBattleConfigList { it + id }
 
         return forBattleConfig(id)
     }
@@ -155,9 +153,7 @@ class PreferencesImpl @Inject constructor(val prefs: PrefsCore, private val comp
         autoSkillMap.remove(id)
         prefs.removeBattleConfig(id)
 
-        battleConfigList = battleConfigList
-            .toMutableSet()
-            .apply { remove(id) }
+        prefs.updateBattleConfigList { it - id }
 
         serverPrefsMap.values.forEach {
             if (it.selectedAutoSkillKey == id) {

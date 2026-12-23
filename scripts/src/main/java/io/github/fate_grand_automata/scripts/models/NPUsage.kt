@@ -6,8 +6,12 @@ data class NPUsage(
     val strictCards: StrictCardOrder? = null,
     val servantColors: ServantColorPriority? = null,
     val npTransformOwner: TeamSlot? = null,
+    val aokoNpQb: Boolean = false,
 ) {
     init {
+        require(!aokoNpQb || (npTransformOwner != null && cardsBeforeNP == 0)) {
+            "!qb requires the transforming NP first"
+        }
         require(strictCards == null || (nps.isEmpty() && cardsBeforeNP == 0 && servantColors == null))
         require(
             npTransformOwner == null ||

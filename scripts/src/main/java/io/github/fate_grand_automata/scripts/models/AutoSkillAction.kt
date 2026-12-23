@@ -7,9 +7,13 @@ sealed class AutoSkillAction {
         val strictCards: StrictCardOrder? = null,
         val servantColors: ServantColorPriority? = null,
         val npTransformOwner: TeamSlot? = null,
+        val aokoNpQb: Boolean = false,
     ) : AutoSkillAction() {
         init {
             require(cardsBeforeNP in 0..2) { "Only 0, 1 or 2 cards can be used before NP" }
+            require(!aokoNpQb || (npTransformOwner != null && cardsBeforeNP == 0)) {
+                "!qb requires the transforming NP first"
+            }
             require(strictCards == null || (nps.isEmpty() && cardsBeforeNP == 0 && servantColors == null))
             require(
                 npTransformOwner == null ||
@@ -33,7 +37,7 @@ sealed class AutoSkillAction {
             )
         }
 
-        fun toNPUsage() = NPUsage(nps, cardsBeforeNP, strictCards, servantColors, npTransformOwner)
+        fun toNPUsage() = NPUsage(nps, cardsBeforeNP, strictCards, servantColors, npTransformOwner, aokoNpQb)
 
         companion object {
             fun noOp() = Atk(emptySet(), 0)

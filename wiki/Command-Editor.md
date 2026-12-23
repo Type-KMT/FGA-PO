@@ -330,10 +330,21 @@ other servants’ automatic NPs for the transformation wave; only Aoko’s NP ma
 Start the usual battle run. On the next stable battle screen FGA re-reads the changed
 form in the same party slot. This works the same for an owned or a borrowed member; no
 screenshots to register and no special confirmation at the start of each quest.
-The command does not predict card colors during the NP turn. If a replacement, an
+Plain ^ commands do not predict card colors during the NP turn. If a replacement, an
 ambiguous match or a missing Q/A/B prevents strict selection, the run stops instead
 of using another member’s cards. Old locally registered images are neither opened,
 deleted nor exported by the new command. Use MediaProjection + Accessibility as before.
+
+### Aoko: NP → Quick → the Buster that stays Buster
+
+In the text command editor, replace only the first turn’s `4^1` with `4^1!qb`.
+For three one-turn waves, the attack-only example is `4^1!qb,#,&1qab,#,&1qab`.
+Keep the original skills before each attack. The NP is first; automatic NPs from other slots are ignored for this attack.
+On her normal form’s hand, Aoko’s positively identified Quick and **both** Busters
+must be visible and usable, with a clear exchange mark on exactly one Buster.
+The other Buster is tapped last, regardless of left/right position. If the hand,
+owner or mark cannot be verified, the run stops without tapping an NP or face card.
+This opt-in command does not change displayed colors or ordinary attacks.
 
 ### 日本語：青子の宝具変身
 
@@ -341,4 +352,6 @@ deleted nor exported by the new command. Use MediaProjection + Accessibility as 
 2. いつもどおり周回を開始します。前衛2番・3番の宝具なら `5`・`6`、`^` と `&` の直後は**元の編成番号**です。画像登録や周回ごとの確認は不要で、借りたサーヴァントも対象です。
 3. 次の安定した戦闘画面でFGAが変身後の姿を読み直し、指定したサーヴァントのQ→A→Bだけを選びます。対象の入れ替わりや読み違いを区別できないとき、または必要なカードがないときは、別のカードを押さず停止します。
 
-通常青子はQ1・A2・B2、スーパー青子はQ1・A3・B1。交換マークが付いていても、今B表示ならB、今A表示ならAです。Qは変化しません。変身宝具と同じターンの将来の色は先読みしません。
+通常青子はQ1・A2・B2、スーパー青子はQ1・A3・B1。交換マークが付いていても、今B表示ならB、今A表示ならAです。Qは変化しません。通常の `4^1` の挙動はそのままです。
+
+**1Tを宝具→Q→変化しないBで固定する場合**：周回設定のテキスト編集で、既存のスキルを残して `4^1` だけを `4^1!qb` に変更・保存します。1ウェーブ1ターンなら攻撃部分は `4^1!qb,#,&1qab,#,&1qab` です。この指定では他のメンバーの宝具リピートはこのターンだけ無視されます。青子本人のQとB2枚のうち、交換マークが片方だけにあることを確認してから、マークのないBを最後に押します。必要なカードやマークを確定できないときは、宝具も通常カードも押さず停止します。

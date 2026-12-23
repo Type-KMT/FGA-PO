@@ -8,10 +8,8 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.longOrNull
 
 fun SharedPreferences.Editor.import(map: Map<String, *>) {
     for ((key, value) in map) {
@@ -29,7 +27,7 @@ fun SharedPreferences.Editor.import(map: Map<String, *>) {
  *
  * [PrefMaker][io.github.fate_grand_automata.prefs.core.PrefMaker] only ever stores strings, ints,
  * booleans and string sets, and those are the types [import] puts back, so those are the types
- * that survive a round trip. Other values are still written out, but importing skips them.
+ * that survive a round trip. Import rejects unrepresentable values instead of silently dropping part of a config.
  */
 object BattleConfigFile {
     private val json = Json
@@ -42,12 +40,11 @@ object BattleConfigFile {
         return json.encodeToString(JsonObject.serializer(), JsonObject(entries.toMap()))
     }
 
-    /** @throws kotlinx.serialization.SerializationException if [text] is not a JSON object. */
-    fun decode(text: String): Map<String, Any> = json.parseToJsonElement(text).jsonObject
-        .mapNotNull { (key, element) ->
-            element.toPrefValue()?.let { key to it }
-        }
-        .toMap()
+    fun decode(text: String): Map<String, Any> {
+        val entries = json.parseToJsonElement(text).jsonObject
+        require(entries.isNotEmpty())
+        return entries.mapValues { (_, element) -> element.toPrefValue() }
+    }
 
     private fun Any?.toJson(): JsonElement? = when (this) {
         is String -> JsonPrimitive(this)
@@ -62,10 +59,16 @@ object BattleConfigFile {
      * reading them all back as doubles - which is what an untyped parse gives you - would make
      * every int-valued preference unimportable.
      */
-    private fun JsonElement.toPrefValue(): Any? = when {
-        this is JsonArray -> mapNotNull { (it as? JsonPrimitive)?.content }
-        this !is JsonPrimitive || this is JsonNull -> null
+    private fun JsonElement.toPrefValue(): Any = when {
+        this is JsonArray -> map {
+            require(it is JsonPrimitive && it.isString)
+            it.content
+        }
+
+        this !is JsonPrimitive || this === JsonNull -> throw IllegalArgumentException("Unsupported preference value")
+
         isString -> content
-        else -> booleanOrNull ?: intOrNull ?: longOrNull ?: doubleOrNull
+
+        else -> booleanOrNull ?: intOrNull ?: throw IllegalArgumentException("Unsupported number")
     }
 }

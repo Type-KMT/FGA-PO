@@ -11,6 +11,8 @@ data class ParsedCard(
     val type: CardTypeEnum,
     val affinity: CardAffinityEnum = CardAffinityEnum.Normal,
     val isStunned: Boolean = false,
+    /** Optional evidence from this frame for a Buster in Aoko's declared NP follow-up. */
+    val swapMarked: Boolean? = null,
 ) {
     override fun equals(other: Any?) = other is ParsedCard && card == other.card
 

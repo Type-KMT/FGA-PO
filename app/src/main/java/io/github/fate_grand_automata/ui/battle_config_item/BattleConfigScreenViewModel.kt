@@ -71,11 +71,11 @@ class BattleConfigScreenViewModel @AssistedInject constructor(
     fun export(context: Context, uri: Uri?) {
         if (uri != null) {
             try {
-                context.contentResolver.openOutputStream(uri)?.use { outStream ->
+                checkNotNull(context.contentResolver.openOutputStream(uri)).use { outStream ->
                     export(outStream)
                 }
             } catch (e: Exception) {
-                Timber.e(e, "Failed to export")
+                Timber.w("Battle config export failed: %s", e.javaClass.simpleName)
 
                 val msg = context.getString(R.string.battle_config_item_export_failed)
                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()

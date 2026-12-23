@@ -5,6 +5,7 @@ import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.enums.BraveChainEnum
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
+import io.github.fate_grand_automata.scripts.models.AokoNpFollowUp
 import io.github.fate_grand_automata.scripts.models.CommandCard
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.NPUsage
@@ -30,10 +31,13 @@ class Card @Inject constructor(
     private val battleConfig: IBattleConfig,
 ) : IFgoAutomataApi by api {
 
-    fun readCommandCards(strictOwner: Boolean = false, strictColors: Boolean = false): List<ParsedCard> =
-        useSameSnapIn {
-            parser.parse(strictOwner, strictColors)
-        }
+    fun readCommandCards(
+        strictOwner: Boolean = false,
+        strictColors: Boolean = false,
+        aokoQbOwner: TeamSlot? = null,
+    ): List<ParsedCard> = useSameSnapIn {
+        parser.parse(strictOwner, strictColors, aokoQbOwner)
+    }
 
     private val spamNps: Set<CommandCard.NP>
         get() =
@@ -118,9 +122,15 @@ class Card @Inject constructor(
         }
 
         val owner = npUsage.npTransformOwner
-        val pickedCards = pickCards(cards, npUsage).take(if (owner == null) 3 else 2)
+        val pickedCards = if (npUsage.aokoNpQb) {
+            AokoNpFollowUp.resolve(cards, requireNotNull(owner), npUsage.nps.single().toFieldSlot())
+                ?: throw AutoBattle.BattleExitException(AutoBattle.ExitReason.AokoNpFollowUpUnverified)
+        } else {
+            pickCards(cards, npUsage).take(if (owner == null) 3 else 2)
+        }
         val verifiedNps = owner?.let {
-            val nps = npUsage.nps + spamNps
+            // An explicit sequence owns all three taps; automatic NPs must not displace it.
+            val nps = if (npUsage.aokoNpQb) npUsage.nps else npUsage.nps + spamNps
             if (pickedCards.size != 2 || pickedCards.toSet().size != 2 ||
                 pickedCards.any { chosen ->
                     cards.none { it.card == chosen && !it.isStunned && it.type != CardTypeEnum.Unknown }

@@ -154,6 +154,66 @@ class NpBattleReplayTest {
     }
 
     @Test
+    fun explicitQbThenTwoQabTurnsRelearnsTheTransformedMemberEveryRun() {
+        val screen = Screen()
+        val route = AutoSkillCommand.parse("4^1!qb,&1qab,&1qab")
+        fun turn(index: Int) = (route[0, index].last() as AutoSkillAction.Atk).toNPUsage()
+        val tracker = ServantTracker(screen, mockk(relaxed = true), route)
+        val caster = mockk<Caster>(relaxed = true)
+        val taps = mutableListOf<CommandCard>()
+        every { caster.use(any<CommandCard.Face>()) } answers { taps += firstArg<CommandCard.Face>() }
+        every { caster.use(any<CommandCard.NP>()) } answers { taps += firstArg<CommandCard.NP>() }
+        val card = Card(
+            screen,
+            tracker,
+            mockk(relaxed = true),
+            SpamConfigPerTeamSlot(emptyList()),
+            caster,
+            CardParser(screen, tracker),
+            mockk(),
+            mockk(),
+        )
+        val a = Images.Arts
+        val b = Images.Buster
+        val q = Images.Quick
+        val face = CommandCard.Face.list
+        val expected = mutableListOf<CommandCard>()
+        repeat(2) { round ->
+            screen.support = if (round == 0) null else FieldSlot.A
+            screen.party[FieldSlot.A] = "base"
+            screen.faces = List(5) { "base" }
+            screen.colors = if (round == 0) listOf(b, q, a, a, b) else listOf(a, b, q, a, b)
+            tracker.beginTurn()
+            tracker.prepareNpTransformation(turn(0))
+            val firstHand = card.readCommandCards(strictOwner = true, strictColors = true).mapIndexed { i, c ->
+                // Only the observed marker is supplied; face colors, ownership, arming and taps use the real modules.
+                c.copy(swapMarked = if (screen.colors[i] == b) i == (if (round == 0) 0 else 4) else null)
+            }
+            card.clickCommandCards(firstHand, turn(0))
+            expected += CommandCard.NP.A
+            expected += if (round == 0) listOf(face[1], face[4]) else listOf(face[2], face[1])
+            assertEquals(expected, taps)
+
+            screen.party[FieldSlot.A] = "super"
+            screen.faces = List(5) { "super" }
+            listOf(listOf(a, q, a, a, b), listOf(a, b, q, a, a)).forEachIndexed { i, colors ->
+                tracker.resolvePendingNpTransformation()
+                tracker.beginTurn()
+                screen.colors = colors
+                val hand = card.readCommandCards(strictOwner = true, strictColors = true)
+                assertEquals(List(5) { TeamSlot.A }, hand.map { it.servant })
+                card.clickCommandCards(hand, turn(i + 1))
+                expected += if (i == 0) listOf(face[1], face[0], face[4]) else listOf(face[2], face[0], face[1])
+                assertEquals(expected, taps)
+            }
+            tracker.nextRun()
+        }
+        val infoPerRun = listOf(FieldSlot.A, FieldSlot.B, FieldSlot.C, FieldSlot.A)
+        assertEquals(infoPerRun + infoPerRun, screen.infoOpened)
+        tracker.close()
+    }
+
+    @Test
     fun observedDepartureIsNotLearnedAsAnNpForm() {
         val screen = Screen()
         val tracker = ServantTracker(screen, mockk(relaxed = true), command)

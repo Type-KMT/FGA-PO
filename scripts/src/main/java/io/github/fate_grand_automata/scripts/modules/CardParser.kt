@@ -59,7 +59,11 @@ class CardParser @Inject constructor(api: IFgoAutomataApi, private val servantTr
         }
     }
 
-    fun parse(strictOwner: Boolean = false, strictColors: Boolean = false): List<ParsedCard> {
+    fun parse(
+        strictOwner: Boolean = false,
+        strictColors: Boolean = false,
+        aokoQbOwner: TeamSlot? = null,
+    ): List<ParsedCard> {
         val cardsGroupedByServant = servantTracker.faceCardsGroupedByServant(strictOwner)
 
         val cards = CommandCard.Face.list
@@ -90,6 +94,15 @@ class CardParser @Inject constructor(api: IFgoAutomataApi, private val servantTr
                     affinity = affinity,
                     servant = servant,
                     fieldSlot = fieldSlot,
+                    swapMarked = if (aokoQbOwner == servant && type == CardTypeEnum.Buster && fieldSlot != null) {
+                        when (aokoSwapMark(it)) {
+                            AokoSwapMark.PRESENT -> true
+                            AokoSwapMark.CLEAR -> false
+                            AokoSwapMark.UNKNOWN -> null
+                        }
+                    } else {
+                        null
+                    },
                 )
             }
 

@@ -136,17 +136,30 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
 
     fun markSupportImagesExtracted() = prefsCore.supportImagesExtractedVersion.set(BuildConfig.VERSION_CODE)
 
+    private fun DocumentFile.exactDirectory(name: String): DocumentFile {
+        findFile(name)?.let {
+            return it.takeIf { node -> node.isDirectory && node.name == name }
+                ?: throw KnownException(KnownException.Reason.CouldNotCreateDirectory(name))
+        }
+        val created = createDirectory(name) ?: throw KnownException(KnownException.Reason.CouldNotCreateDirectory(name))
+        if (created.name != name) {
+            // Do not remove a directory that another app could already have populated.
+            throw KnownException(KnownException.Reason.CouldNotCreateDirectory(name))
+        }
+        return created
+    }
+
     private val supportImageFolder
-        get() = writableRoot.getOrCreateDir(supportFolderName)
+        get() = writableRoot.exactDirectory(supportFolderName)
 
     private val supportServantFolder
-        get() = supportImageFolder.getOrCreateDir("servant")
+        get() = supportImageFolder.exactDirectory("servant")
 
     private val supportCEFolder
-        get() = supportImageFolder.getOrCreateDir("ce")
+        get() = supportImageFolder.exactDirectory("ce")
 
     private val supportFriendFolder
-        get() = supportImageFolder.getOrCreateDir("friend")
+        get() = supportImageFolder.exactDirectory("friend")
 
     private val SupportImageKind.imageFolder
         get() = when (this) {
@@ -245,6 +258,7 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
     }
 
     override fun createNoMediaFile() {
-        supportImageFolder.getOrCreateFile(".nomedia")
+        val folder = supportImageFolder
+        if (folder.findFile(".nomedia") == null) folder.getOrCreateFile(".nomedia")
     }
 }
