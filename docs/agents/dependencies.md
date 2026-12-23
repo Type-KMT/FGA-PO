@@ -24,12 +24,13 @@
   `compileSdk { version = release(37) { minorApiLevel = 1 } }` block, not `compileSdk = 37`.
 - Build types: `debug`, `release`, and `ci` (`initWith(release)`, debug-signed, ARM-only
   ABIs). The `ci` type must exist in every Android module (`app`, `prefs`).
-- CI's Gradle cache comes from `gradle/actions/setup-gradle`, not `setup-java`'s
-  `cache: 'gradle'` — don't re-add the latter, it would cache the same directories twice
-  with worse invalidation.
-- `release` builds need `app/fgautomata.keystore` (GPG-decrypted in CI) and `KEYSTORE_PASS`.
-  Play Store deploys are CI-only, through `fastlane` (`fastlane/Fastfile`, lanes `deploy`
-  and `download_apk`).
+- Personal Order verification currently uses the hosted runner JDK 21 directly and
+  a fresh Gradle environment. Do not add a shared cache or an unverified action.
+- Personal Order `release` builds are **unsigned**, with no signing config or secret
+  inputs. The original upstream signing assets and fastlane lanes are inherited history,
+  not usable release tooling for this fork. Debug/ci variants use a disposable standard
+  Android debug key and have separate application IDs. Final release signing is an
+  independently approved maintainer operation.
 
 ## Bump order
 

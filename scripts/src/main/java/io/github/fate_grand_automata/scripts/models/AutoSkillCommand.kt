@@ -6,6 +6,24 @@ import java.util.Deque
 import java.util.Queue
 
 class AutoSkillCommand private constructor(val stages: List<List<List<AutoSkillAction>>>) {
+    val usesStrictCards: Boolean get() = stages.any { wave ->
+        wave.any { turn -> turn.any { it is AutoSkillAction.Atk && it.strictCards != null } }
+    }
+
+    val usesStrictOwner: Boolean get() = stages.any { wave ->
+        wave.any { turn -> turn.any { it is AutoSkillAction.Atk && it.strictCards?.owner != null } }
+    }
+
+    val usesServantColors: Boolean get() = stages.any { wave ->
+        wave.any { turn -> turn.any { it is AutoSkillAction.Atk && it.servantColors != null } }
+    }
+
+    val usesNpTransformation: Boolean get() = stages.any { wave ->
+        wave.any { turn -> turn.any { it is AutoSkillAction.Atk && it.npTransformOwner != null } }
+    }
+
+    val usesPersonalCardSelection get() = usesStrictCards || usesServantColors || usesNpTransformation
+
     operator fun get(stage: Int, turn: Int): List<AutoSkillAction> {
         if (stage < stages.size) {
             val turns = stages[stage]
@@ -179,6 +197,19 @@ class AutoSkillCommand private constructor(val stages: List<List<List<AutoSkillA
                         AutoSkillAction.OrderChange(starting, sub)
                     }
 
+                    '~' -> {
+                        val colors = ServantColorPriority.parse("~" + queue.joinToString(""))
+                        queue.clear()
+                        AutoSkillAction.Atk(emptySet(), 0, servantColors = colors)
+                    }
+
+                    '&' -> {
+                        // Terminal by grammar: no trailing skills, NPs or additional attack tokens.
+                        val order = StrictCardOrder.parse("&" + queue.joinToString(""))
+                        queue.clear()
+                        AutoSkillAction.Atk(emptySet(), 0, order)
+                    }
+
                     SpecialCommand.NoOp.autoSkillCode -> AutoSkillAction.Atk.noOp()
 
                     else -> throw Exception("Unknown character: $c")
@@ -202,7 +233,56 @@ class AutoSkillCommand private constructor(val stages: List<List<List<AutoSkillA
                         val actions = mutableListOf<AutoSkillAction>()
 
                         while (queue.isNotEmpty()) {
+                            if (queue.peek() == '^') {
+                                try {
+                                    queue.remove()
+                                    val owner = TeamSlot.list[queue.remove().digitToInt() - 1]
+                                    require(queue.isEmpty()) { "NP transformation must be terminal" }
+                                    val attack = actions.lastOrNull() as? AutoSkillAction.Atk
+                                    require(
+                                        attack != null && attack.nps.size == 1 &&
+                                            attack.strictCards == null && attack.servantColors == null &&
+                                            actions.filterIsInstance<AutoSkillAction.Atk>()
+                                                .count { it != AutoSkillAction.Atk.noOp() } == 1,
+                                    ) { "NP transformation requires exactly one preceding NP" }
+                                    actions[actions.lastIndex] = attack.copy(npTransformOwner = owner)
+                                    continue
+                                } catch (e: Exception) {
+                                    throw AutoBattle.BattleExitException(
+                                        AutoBattle.ExitReason.SkillCommandParseError(e),
+                                    )
+                                }
+                            }
                             val action = parseAction(queue)
+
+                            if (action is AutoSkillAction.Atk && action.strictCards != null) {
+                                if (actions.any { it is AutoSkillAction.Atk && it != AutoSkillAction.Atk.noOp() }) {
+                                    throw AutoBattle.BattleExitException(
+                                        AutoBattle.ExitReason.SkillCommandParseError(
+                                            IllegalArgumentException(
+                                                "Strict card order cannot be combined with NP or another attack",
+                                            ),
+                                        ),
+                                    )
+                                }
+                                actions.removeAll { it == AutoSkillAction.Atk.noOp() }
+                            }
+
+                            if (action is AutoSkillAction.Atk && action.servantColors != null) {
+                                // Existing attacks may combine only immediately before the terminal token.
+                                // Refuse a preference token if it would silently discard an earlier attack.
+                                val attacks = actions.filterIsInstance<AutoSkillAction.Atk>()
+                                    .filter { it != AutoSkillAction.Atk.noOp() }
+                                if (attacks.size > 1 || attacks.singleOrNull()?.let { it !== actions.last() } == true) {
+                                    throw AutoBattle.BattleExitException(
+                                        AutoBattle.ExitReason.SkillCommandParseError(
+                                            IllegalArgumentException(
+                                                "Servant color priority must follow the final attack",
+                                            ),
+                                        ),
+                                    )
+                                }
+                            }
 
                             // merge NPs and cards before NPs
                             if (actions.isNotEmpty() && action is AutoSkillAction.Atk) {

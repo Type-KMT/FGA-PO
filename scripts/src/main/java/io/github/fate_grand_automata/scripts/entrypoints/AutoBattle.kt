@@ -6,6 +6,7 @@ import io.github.fate_grand_automata.scripts.ScriptNotify
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.MaterialEnum
+import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.modules.Battle
@@ -54,6 +55,7 @@ class AutoBattle @Inject constructor(
     private val matTracker: MaterialsTracker,
     private val ceDropsTracker: CEDropsTracker,
     private val servantTracker: ServantTracker,
+    private val skillCommand: AutoSkillCommand,
 ) : EntryPoint(exitManager),
     IFgoAutomataApi by api {
     sealed class ExitReason(val cause: Exception? = null) {
@@ -71,6 +73,9 @@ class AutoBattle @Inject constructor(
         data object SupportSelectionPreferredNotSet : ExitReason()
         class SkillCommandParseError(cause: Exception) : ExitReason(cause)
         class CardPriorityParseError(val msg: String) : ExitReason()
+        class StrictCardSelectionFailed(val order: String) : ExitReason()
+        data object StrictCardRequiresAccessibility : ExitReason()
+        class NpTransformationUnverified(val expected: String) : ExitReason()
         data object Paused : ExitReason()
         data object StopAfterThisRun : ExitReason()
         data object OutOfCommandSpells : ExitReason()
@@ -94,6 +99,11 @@ class AutoBattle @Inject constructor(
 
     override fun script(): Nothing {
         try {
+            if (skillCommand.usesPersonalCardSelection &&
+                (prefs.useRootForScreenshots || prefs.useShizuku)
+            ) {
+                throw BattleExitException(ExitReason.StrictCardRequiresAccessibility)
+            }
             loop()
         } catch (e: BattleExitException) {
             throw ExitException(e.reason, makeExitState())
@@ -173,7 +183,7 @@ class AutoBattle @Inject constructor(
                 battle.performBattle()
             },
             { isInMenu() } to { menu() },
-            { isStartingNp() } to { skipNp() },
+            { !servantTracker.awaitingNp && isStartingNp() } to { skipNp() },
             { isInBondScreen() } to { handleBondScreen() },
             { isInResult() } to { result() },
             { isInDropsScreen() } to { dropScreen() },
@@ -187,13 +197,22 @@ class AutoBattle @Inject constructor(
             { isFriendRequestScreen() } to { skipFriendRequestScreen() },
             { isBond10CEReward() } to { bond10CEReward() },
             { isCeRewardDetails() } to { ceRewardDetails() },
-            { isDeathAnimation() } to { locations.battle.battleSafeMiddleOfScreenClick.click() },
+            {
+                isDeathAnimation().also { death ->
+                    // Inspect the same cached frame as the validator, before a reserve can enter.
+                    if (death && servantTracker.awaitingNp) servantTracker.notePossibleNpDeparture()
+                }
+            } to {
+                if (!servantTracker.awaitingNp) locations.battle.battleSafeMiddleOfScreenClick.click()
+            },
             { isRankUp() } to { locations.middleOfScreenClick.click() },
-            { isBetweenWaves() } to { locations.battle.battleSafeMiddleOfScreenClick.click() },
+            { !servantTracker.awaitingNp && isBetweenWaves() } to
+                { locations.battle.battleSafeMiddleOfScreenClick.click() },
         )
 
         // Loop through SCREENS until a Validator returns true
         while (true) {
+            servantTracker.checkNpTransformationTimeout()
             val actor = useSameSnapIn {
                 screens
                     .asSequence()
@@ -310,6 +329,7 @@ class AutoBattle @Inject constructor(
      * Clicks through the reward screens.
      */
     private fun result() {
+        servantTracker.abandonNpTransformation()
         isInBattle = false
         locations.resultClick.click(
             times = if (prefs.screenshotBond) 5 else 15,
@@ -320,6 +340,7 @@ class AutoBattle @Inject constructor(
     private fun isInDropsScreen() = images[Images.MatRewards] in locations.resultMatRewardsRegion
 
     private fun dropScreen() {
+        servantTracker.abandonNpTransformation()
         canScreenshotBondCE = false
 
         ceDropsTracker.lookForCEDrops()
@@ -355,6 +376,7 @@ class AutoBattle @Inject constructor(
     private fun isRepeatScreen() = findRepeatButton() != null
 
     private fun repeatQuest() {
+        servantTracker.abandonNpTransformation()
         // Needed to show we don't need to enter the "StartQuest" function
         isContinuing = true
         storySkipPossible = false
@@ -391,6 +413,7 @@ class AutoBattle @Inject constructor(
      * Handles the quest rewards screen.
      */
     private fun questReward() {
+        servantTracker.abandonNpTransformation()
         if (prefs.stopOnFirstClearRewards) {
             // Count the current run
             state.nextRun()
@@ -403,6 +426,7 @@ class AutoBattle @Inject constructor(
 
     // Selections Support option
     private fun support() {
+        servantTracker.abandonNpTransformation()
         canScreenshotBondCE = false
 
         support.selectSupport()

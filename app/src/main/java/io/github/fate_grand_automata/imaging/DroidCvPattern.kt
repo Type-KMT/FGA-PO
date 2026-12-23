@@ -22,8 +22,11 @@ import java.io.OutputStream
 import kotlin.math.roundToInt
 import org.opencv.core.Size as CvSize
 
-class DroidCvPattern(private var mat: Mat = Mat(), private val ownsMat: Boolean = true, override var tag: String = "") :
-    Pattern {
+class DroidCvPattern(
+    private var mat: Mat = Mat(),
+    private val ownsMat: Boolean = true,
+    override var tag: String = "",
+) : Pattern {
     private companion object {
         fun makeMat(stream: InputStream, isColor: Boolean): Mat {
             val byteArray = stream.readBytes()
@@ -83,13 +86,13 @@ class DroidCvPattern(private var mat: Mat = Mat(), private val ownsMat: Boolean 
         if (template is DroidCvPattern) {
             if (template.width <= width && template.height <= height) {
                 val result = Mat()
-                Imgproc.matchTemplate(
-                    mat,
-                    template.mat,
-                    result,
-                    Imgproc.TM_CCOEFF_NORMED,
-                )
-                return result
+                try {
+                    Imgproc.matchTemplate(mat, template.mat, result, Imgproc.TM_CCOEFF_NORMED)
+                    return result
+                } catch (error: Throwable) {
+                    result.release()
+                    throw error
+                }
             } else {
                 Timber.v("Skipped matching $template: Region out of bounds")
             }
@@ -186,7 +189,7 @@ class DroidCvPattern(private var mat: Mat = Mat(), private val ownsMat: Boolean 
         }
     }
 
-    override fun copy() = DroidCvPattern(mat.clone(), tag = tag)
+    override fun copy(): DroidCvPattern = DroidCvPattern(mat.clone(), tag = tag)
 
     override fun threshold(value: Double): Pattern {
         val result = Mat()

@@ -7,6 +7,7 @@ data class ParsedCard(
     val card: CommandCard.Face,
     val servant: TeamSlot,
     val fieldSlot: FieldSlot?,
+    /** Color visible on this attack screen; not a prediction of the color after an NP. */
     val type: CardTypeEnum,
     val affinity: CardAffinityEnum = CardAffinityEnum.Normal,
     val isStunned: Boolean = false,

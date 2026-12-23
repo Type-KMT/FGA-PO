@@ -36,13 +36,15 @@ class AttackScreenLocations @Inject constructor(scriptAreaTransforms: IScriptAre
         CommandCard.Face.E -> 1068
     }.let { x -> Region(x, 590, 250, 260) + faceCardDeltaY }.xFromCenter()
 
-    fun typeRegion(card: CommandCard.Face) = when (card) {
+    private fun typeColumnX(card: CommandCard.Face) = when (card) {
         CommandCard.Face.A -> -1280
         CommandCard.Face.B -> -768
         CommandCard.Face.C -> -256
         CommandCard.Face.D -> 256
         CommandCard.Face.E -> 768
-    }.let { x -> Region(x, 1060, 512, 200) + faceCardDeltaY }.xFromCenter()
+    }
+
+    fun typeRegion(card: CommandCard.Face) = (Region(typeColumnX(card), 1060, 512, 200) + faceCardDeltaY).xFromCenter()
 
     fun servantMatchRegion(card: CommandCard.Face) = when (card) {
         CommandCard.Face.A -> -1174

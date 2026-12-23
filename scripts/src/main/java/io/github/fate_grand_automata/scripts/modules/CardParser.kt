@@ -45,35 +45,27 @@ class CardParser @Inject constructor(api: IFgoAutomataApi, private val servantTr
         ) in stunRegion
     }
 
-    private fun CommandCard.Face.type(): CardTypeEnum {
+    private fun CommandCard.Face.displayedType(strict: Boolean): CardTypeEnum {
         val region = locations.attack.typeRegion(this)
-
-        if (images[Images.Buster] in region) {
-            return CardTypeEnum.Buster
+        val minimum = if (strict) maxOf(0.8, prefs.platformPrefs.minSimilarity) else null
+        return displayedCardType(strict) { color ->
+            val template = when (color) {
+                CardTypeEnum.Buster -> Images.Buster
+                CardTypeEnum.Arts -> Images.Arts
+                CardTypeEnum.Quick -> Images.Quick
+                CardTypeEnum.Unknown -> error("Unknown is not a template")
+            }
+            region.exists(images[template], similarity = minimum)
         }
-
-        if (images[Images.Arts] in region) {
-            return CardTypeEnum.Arts
-        }
-
-        if (images[Images.Quick] in region) {
-            return CardTypeEnum.Quick
-        }
-
-        return CardTypeEnum.Unknown
     }
 
-    fun parse(): List<ParsedCard> {
-        val cardsGroupedByServant = servantTracker.faceCardsGroupedByServant()
+    fun parse(strictOwner: Boolean = false, strictColors: Boolean = false): List<ParsedCard> {
+        val cardsGroupedByServant = servantTracker.faceCardsGroupedByServant(strictOwner)
 
         val cards = CommandCard.Face.list
             .map {
                 val stunned = it.isStunned()
-                val type = if (stunned) {
-                    CardTypeEnum.Unknown
-                } else {
-                    it.type()
-                }
+                val type = if (stunned) CardTypeEnum.Unknown else it.displayedType(strictColors)
                 val affinity = if (type == CardTypeEnum.Unknown) {
                     CardAffinityEnum.Normal // Couldn't detect card type, so don't care about affinity
                 } else {

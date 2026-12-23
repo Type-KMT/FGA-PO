@@ -688,4 +688,36 @@ Shizukuアプリでサービスを開始してください。
     <string name="update_download_success">"ダウンロード成功。5秒後に再起動します。"</string>
     <string name="wait_ap_regen_toast_message">"AP回復を待っています。 %d 分後に再確認します。"</string>
     <string name="withdraw_disabled">"すべてのサーヴァントが撃破され、動作停止しました。"</string>
+
+    <!-- FGA-PO: strict face-card order -->
+    <string name="fga_po_strict_order">カード順の厳密指定</string>
+    <string name="fga_po_normal_priority">通常のカード優先順位</string>
+    <string name="fga_po_strict_help">通常カードを3枚選びます。通常の優先順位・宝具・宝具前のカードは使用しません。対象を指定しない場合は所有者の識別を必須としません。指定カードをすべて識別できない場合は、代わりのカードを選ばず停止します。</string>
+    <string name="fga_po_strict_owner">対象サーヴァント（編成時の位置1〜6。オーダーチェンジ後も追跡）</string>
+    <string name="fga_po_strict_any_owner">指定なし</string>
+    <string name="fga_po_strict_undo">1枚戻す</string>
+    <string name="fga_po_strict_command_preview">コマンド：%1$s</string>
+    <string name="fga_po_strict_failure">厳密指定に失敗しました：%1$s。指定したカードをすべて識別できませんでした。代わりのカードは選択していません。</string>
+    <string name="fga_po_strict_requires_accessibility">厳密指定・サーヴァント別カード色優先には画面キャプチャ（MediaProjection）とユーザー補助が必要です。rootによるスクリーンショットとShizukuを無効にしてから実行してください。</string>
+    <string name="po_theme_title">アプリのテーマ</string>
+    <string name="po_theme_system">システム設定に従う</string>
+    <string name="po_theme_light">ライト</string>
+    <string name="po_theme_dark">ダーク（本家配色）</string>
+    <string name="po_theme_oled">OLEDブラック</string>
+    <string name="fga_po_repair_title">無効なスキルコマンド</string>
+    <string name="fga_po_skill_parse_error">無効なスキルコマンド：%1$s</string>
+    <string name="fga_po_strict_syntax_help">厳密指定：&amp;qab は Quick → Arts → Buster。&amp;1qab は編成時1番のサーヴァントに限定します。カード色を3文字指定し、同じターンに宝具・宝具前のカードを指定しないでください。不足・識別不能なら停止します。</string>
+    <string name="fga_po_servant_color_help">サーヴァント別カード色優先：~1qab2abq は編成時1番をQ→A→B優先、2番をA→B→Q優先にします。Q/A/Bを各1回ずつ指定し、ターン末尾に置きます。4~1qab のように直前の宝具指定が可能です。対象限定・順序固定ではないため、通常のチェイン優先や代替カード選択も行われます。</string>
+    <string name="fga_po_servant_color_text_notice">サーヴァント別カード色優先はここに表示されます。優先順位の変更はテキストで編集します。</string>
+    <string name="fga_po_edit_command_text">スキルコマンドをテキストで編集</string>
+    <string name="fga_po_paste_draft">編集中の内容を貼り付けで置換</string>
+    <string name="fga_po_copy_saved">保存済みコマンドをコピー</string>
+    <string name="fga_po_clipboard_no_text">クリップボードにテキストがありません。</string>
+    <string name="fga_po_repair_command">無効なコマンドです。保存済みの内容を失わないよう、テキストで修正してください。</string>
+
+    <!-- FGA-PO: NP transformation -->
+    <string name="fga_po_np_transform_help">4^1 は前衛1番の宝具で、元編成1番のサーヴァントが変身する指定です。前衛2番・3番の宝具は5・6を使います。次のターンの &amp;1qab で同じサーヴァントのQ→A→Bを選びます。</string>
+    <string name="fga_po_np_unverified">変身宝具の対象（%1$s）を識別できず停止しました。元の編成番号と、宝具を使う前衛位置を確認してください。</string>
+
+    <!-- FGA-PO: paired local NP form portraits -->
 </resources>

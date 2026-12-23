@@ -236,3 +236,109 @@ You can also type a command as text in the battle config. This is the format the
 
 Special skills use these targets after the skill: `7` and `8` for [NP Type (2)](#np-type-2), `M` for [Transform](#transform), `[Ch2A]` and `[Ch2B]` for [Choices (2)](#choices-2), `[Ch3A]` to `[Ch3C]` for [Choices (3)](#choices-3).
 Several targets in a row go in brackets, e.g. `b([Ch2A]1)` for Kukulkan's 2nd skill without stars on Servant 1.
+
+## FGA-PO: strict face-card order
+
+In the graphical Command Editor, open **Attack**, turn on **Strict face-card order**, and choose three colors.
+Choose the servant by their original party position (1–6), or choose **Any** if only color order matters.
+Confirm **Next turn** or **Next wave**, then save the command. Other turns continue to use their own existing commands.
+
+The equivalent plain-text syntax in the command editor is:
+
+```text
+&qab
+&1qab
+&2bqa
+&3abb
+&bbb
+```
+
+- `&` starts a strict face-card order.
+- An optional single digit `1` through `6` selects the servant in the **original** party order. Position is not the on-screen location after an Order Change.
+- Exactly three letters `q` (Quick), `a` (Arts), `b` (Buster) follow.
+  Uppercase letters are also accepted; the graphical editor serializes lowercase.
+- A strict order terminates the current turn. Keep previous skill commands before it and use the usual delimiters (`,` next turn; `,#,` next wave) after it.
+- Do not combine strict order with an NP or cards-before-NP command in the same turn.
+- The order is literal; it is not a color ranking. `&1qab` requires Q, A and B from the original party member #1, even when other servants' cards are available. If the selected owner cannot be identified, or any required card is missing, the run stops rather than choosing another card. Without a digit, owner identity is not a condition. There is no implicit fallback or shuffle for strict orders.
+- Normal attack priority retains its previous behavior on every turn without an FGA-PO card-selection token.
+- Strict order is restricted to MediaProjection screen capture and Accessibility gestures. Disable root screenshots and Shizuku before running a configuration containing strict order.
+- Strict owner selection depends on positive recognition of the original party member. If a backline servant enters for the first time after an Order Change and their portrait cannot be matched positively, the operation stops. Transformed portraits that cannot be matched positively also fail safely.
+- Strict selection uses the currently visible card color, not the small transformation marker. The marker alone is neither an Arts label nor evidence of who owns the card.
+- The compatible subset of FGA-Modified syntax is limited to three face-card colors (for example, `&qab`). Its `&?` fallback, `p`, and NP choices `4/5/6` are not supported in this strict command.
+
+Example: select party member 2's QAB on the first turn, then BBB in the same wave regardless of owner, then party member 1's BQA on the next wave:
+
+```text
+&2qab,&bbb,#,&1bqa
+```
+
+The configuration screen also offers a text-editor entry point. Its copy action copies the **saved** command; the paste action replaces only the current draft and does not save until you confirm it. Invalid commands are rejected on save. Imports and exports keep using the existing skill-command string, so no new storage keys are needed. A configuration that contains FGA-PO card-selection commands is FGA-PO-specific: unmodified FGA versions may reject the new syntax. Configurations without these commands retain their existing format.
+
+### 日本語での使い方
+
+コマンドエディターの「Attack」画面で「カード順の厳密指定」をオンにし、Q/A/Bを3枚、希望の順に押してください。対象は編成時の番号（1〜6）で指定します。「指定なし」は色の順序のみを制約します。オーダーチェンジ後も編成時の番号を使用します。ターンまたはウェーブの確定後、コマンド全体を保存してください。
+
+例えば、青子が編成時の1番なら `&1qab` で青子のQuick → Arts → Busterの3枚に限定します。対象や色が不足・識別不能なら、別のカードで代用せず停止します。FGA-POのカード選択コマンドを指定しないターンは通常の優先順位を使用します。厳密指定は3枚の通常カードを選ぶ機能で、同じターンの宝具指定とは併用できません。通常カード・所有者の認識精度は画面画像に依存するため、実際の画面での確認は別途必要です。初回登場の控えや変身後の画像を確実に照合できない場合は停止します。カードの現在色は画面のQ/A/Bを使い、交換アイコンだけで色や所有者を決めません。厳密指定を使う際はrootスクリーンショットとShizukuを無効にし、画面キャプチャ（MediaProjection）・ユーザー補助を使用してください。
+
+## FGA-PO: per-servant color priority (not strict)
+
+Use the text editor to specify a nonstrict color ranking for selected servants on a particular turn:
+
+```text
+~1qab2abq
+4~1qab
+```
+
+- `~` begins a terminal preference token containing one or more groups of an original party position digit (1–6) and a three-color permutation. Use each of Q, A, B exactly once in each group; duplicate positions are rejected.
+- `~1qab2abq` prefers Quick, Arts, Buster for original party member 1 and Arts, Buster, Quick for member 2.
+- Existing servant priority is used to rank servant groups; servants without a specified color ranking use the existing card priority. Chain priority, rearranging, NP/NP spam and normal fallback still apply.
+- This is **not** an exact card order or exclusive owner constraint. If cards are missing or owner recognition fails, normal card selection may choose substitutes. For exact order and an exclusive owner use `&` instead.
+- The token must be last in its turn and may immediately follow an ordinary NP/card-before-NP attack; for example, `4~1qab`. Do not combine it with `&` in the same turn.
+- The graphical command history displays and preserves the token; edit the ranking itself in the text editor. Export/import preserves its existing string representation. The graphical editor may canonicalize positional ordering and color letter case when saving.
+- Like strict order, this feature uses MediaProjection screen capture and Accessibility only; disable root screenshots and Shizuku.
+
+### 日本語
+
+サーヴァント別カード色優先はテキストで編集します。`~1qab2abq` は編成時1番のカードをQ→A→B優先、2番をA→B→Q優先に設定します。各サーヴァントの番号（1〜6）は重複不可で、Q/A/Bを各1文字ずつ指定します。通常のサーヴァント優先順位・チェイン優先・並べ替え・宝具などは引き続き作用します。厳密指定ではないため、対象外のカードも選ばれる場合があります。対象・順序を厳密に限定するなら `&1qab` を使用してください。ターン末尾に配置し、`4~1qab` のように直前の宝具指定は可能です。グラフィカルエディターではこの指定を表示・保持しますが、優先順位の変更はテキスト編集から行います。rootスクリーンショット・Shizukuを無効にしてください。
+
+## Personal Order: transforming NP and strict QAB
+
+On JP, Aoko starts with Q/A/A/B/B and Super Aoko has Q/A/A/A/B. Only the marked
+Buster changes to Arts. The mark can appear in any slot: a marked **Buster is Buster now**,
+a marked **Arts is Arts now**, and Quick does not change. You do not need an icon image.
+Older configuration files remain readable; the retired icon toggle has no effect. An icon stored by an earlier experimental build is left untouched in private no-backup storage; it is no longer opened, exported, or used for matching.
+
+For an NP used by field position 1 with Aoko originally in party position 1, put
+`4^1` in the text editor. On the **next turn** use `&1qab` for her three face cards
+in Quick → Arts → Buster order. NP positions 2 and 3 use `5` and `6`. Do not combine
+the transforming NP and strict order on the same turn. Cards that are absent, unreadable,
+or not positively attributed to the selected owner are not replaced with guessed cards.
+
+### Set up once, then start normally
+
+Example: Aoko starts in original party position 1 and uses the NP at field position 1.
+In the battle config’s text command editor enter the following two turns, then save:
+
+```text
+4^1,&1qab
+```
+
+The comma means **next turn in the same wave**. If the NP turn clears wave 1, use
+`4^1,#,&1qab` for QAB on the first turn of wave 2. For either example, turn off
+other servants’ automatic NPs for the transformation wave; only Aoko’s NP may be selected on that turn.
+
+Start the usual battle run. On the next stable battle screen FGA re-reads the changed
+form in the same party slot. This works the same for an owned or a borrowed member; no
+screenshots to register and no special confirmation at the start of each quest.
+The command does not predict card colors during the NP turn. If a replacement, an
+ambiguous match or a missing Q/A/B prevents strict selection, the run stops instead
+of using another member’s cards. Old locally registered images are neither opened,
+deleted nor exported by the new command. Use MediaProjection + Accessibility as before.
+
+### 日本語：青子の宝具変身
+
+1. 周回設定でコマンドのテキスト編集を開きます。青子が元編成1番かつ現在の前衛1番なら、宝具を使うターンを `4^1`、次のターンを `&1qab` と指定して保存します。同じウェーブの次のターンなら `4^1,&1qab`、宝具のターンで第1ウェーブを突破し第2ウェーブの初手でQABを選ぶなら `4^1,#,&1qab` です。変身ターンの宝具は青子だけにするので、そのウェーブでは他のメンバーの宝具のリピート設定を「なし」にしてください。
+2. いつもどおり周回を開始します。前衛2番・3番の宝具なら `5`・`6`、`^` と `&` の直後は**元の編成番号**です。画像登録や周回ごとの確認は不要で、借りたサーヴァントも対象です。
+3. 次の安定した戦闘画面でFGAが変身後の姿を読み直し、指定したサーヴァントのQ→A→Bだけを選びます。対象の入れ替わりや読み違いを区別できないとき、または必要なカードがないときは、別のカードを押さず停止します。
+
+通常青子はQ1・A2・B2、スーパー青子はQ1・A3・B1。交換マークが付いていても、今B表示ならB、今A表示ならAです。Qは変化しません。変身宝具と同じターンの将来の色は先読みしません。

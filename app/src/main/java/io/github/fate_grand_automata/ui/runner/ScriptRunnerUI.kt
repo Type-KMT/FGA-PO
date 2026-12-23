@@ -49,7 +49,7 @@ fun ScriptRunnerUI(
     val completedRunsCount by completedRuns.collectAsState()
 
     FGATheme(
-        darkTheme = true,
+        overlayControls = true,
         background = Color.Transparent,
     ) {
         Row(

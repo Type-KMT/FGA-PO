@@ -22,3 +22,22 @@ pruned. A workflow or action missing from the lockfile is blocked from running b
 Workflows that use a same-repo `./…` action cannot be locked; reference it as `$/…` instead.
 
 Renovate bumps action versions and updates the lockfile in the same PR.
+
+## Personal Order CI boundary
+
+Do not activate, dispatch, or otherwise run the inherited publication, translation,
+wiki, or issue/PR-comment automation. The original default branch may still have those
+workflows; do not push it or activate Actions until the maintainer checks the settings.
+The fork's active verification workflow uses a distinct name and a read-only public
+checkout of the exact GitHub commit. It does not execute external Action references.
+The inherited per-file reference sets are preserved in jobs that always skip, so the
+upstream generated lockfile remains byte-for-byte unchanged. This avoids editing the
+lock by hand when the official extension could not be acquired. Once the official
+extension is available, a separate reviewed cleanup can remove these inert files/jobs
+and regenerate/verify the lock. Run `python3 tools/verify_ci_policy.py` for current
+structural coverage; that script is not a substitute for official lockfile tooling.
+
+No credentials, APK or mapping artifacts, releases, service-account activity,
+translation uploads, wiki publication, or automatic PR comments are allowed. Only
+verification metadata is recorded in the job summary. The repository is public;
+uploading an APK as an Actions artifact would still expose it to other users.

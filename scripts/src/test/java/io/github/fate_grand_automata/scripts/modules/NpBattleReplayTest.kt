@@ -1,0 +1,170 @@
+package io.github.fate_grand_automata.scripts.modules
+
+import io.github.fate_grand_automata.scripts.IFgoAutomataApi
+import io.github.fate_grand_automata.scripts.Images
+import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
+import io.github.fate_grand_automata.scripts.models.AutoSkillAction
+import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
+import io.github.fate_grand_automata.scripts.models.CardPriorityPerWave
+import io.github.fate_grand_automata.scripts.models.CommandCard
+import io.github.fate_grand_automata.scripts.models.FieldSlot
+import io.github.fate_grand_automata.scripts.models.SpamConfigPerTeamSlot
+import io.github.fate_grand_automata.scripts.models.TeamSlot
+import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
+import io.github.lib_automata.Location
+import io.github.lib_automata.Match
+import io.github.lib_automata.Pattern
+import io.github.lib_automata.Region
+import io.mockk.every
+import io.mockk.mockk
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.time.Duration
+
+/** Script-component replay, not an Android/OpenCV test. Only screen observations and taps are simulated. */
+class NpBattleReplayTest {
+    private class Screen : IFgoAutomataApi by mockk<IFgoAutomataApi>(relaxed = true) {
+        private val keys = mutableMapOf<Pattern, String>()
+        private val regions = mutableMapOf<Region, () -> String>()
+        private val openers = mutableMapOf<Location, FieldSlot>()
+        var party = mutableMapOf(FieldSlot.A to "base", FieldSlot.B to "second", FieldSlot.C to "third")
+        var faces = listOf("second", "super", "super", "third", "super")
+        var colors = listOf(Images.Quick, Images.Arts, Images.Quick, Images.Buster, Images.Buster)
+        var support: FieldSlot? = null
+        val infoOpened = mutableListOf<FieldSlot>()
+        private var info: FieldSlot? = null
+
+        private fun key(pattern: Pattern) = keys[pattern]
+        private fun pattern(key: String): Pattern = mockk<Pattern>(relaxed = true).also { keys[it] = key }
+
+        private fun region(read: () -> String): Region = Region(0, 20 + regions.size, 1, 1).also { regions[it] = read }
+
+        init {
+            every { prefs.npCardTypeSimilarity } returns 0.8
+            every { prefs.platformPrefs.minSimilarity } returns 0.8
+            every { prefs.npCardDetectionSimilarity } returns 0.8
+            for (id in Images.entries) {
+                val template = pattern(id.name)
+                every { images[id] } returns template
+            }
+            val idle = region { Images.BattleScreen.name }
+            every { locations.battle.screenCheckRegion } returns idle
+            val infoFace = region { "face:" + party[info] }
+            every { locations.battle.servantDetailsFaceCardRegion } returns infoFace
+            val infoColor = region { Images.NpArts.name }
+            every { locations.battle.servantNpCardTypeRegion } returns infoColor
+            every { locations.battle.servantDetailsInfoClick } returns Location(0, 1)
+            every { locations.battle.extraInfoWindowCloseClick } returns Location(0, 2)
+            for (slot in FieldSlot.list) {
+                val portrait = region { "hud:" + party[slot] }
+                every { locations.battle.servantChangeCheckRegion(slot) } returns portrait
+                val present = region { if (slot in party) Images.ServantExist.name else "" }
+                every { locations.battle.servantPresentRegion(slot) } returns present
+                val badge = region { if (slot == support) Images.ServantCheckSupport.name else "" }
+                every { locations.battle.servantChangeSupportCheckRegion(slot) } returns badge
+                val open = Location(slot.position, 900)
+                openers[open] = slot
+                every { locations.battle.servantOpenDetailsClick(slot) } returns open
+            }
+            val np = region { "face:" + party[FieldSlot.A] }
+            every { locations.attack.servantNPMatchRegion(CommandCard.NP.A) } returns np
+            for (card in CommandCard.Face.list) {
+                val face = region { "face:" + faces[card.index - 1] }
+                every { locations.attack.servantMatchRegion(card) } returns face
+                val label = region { colors[card.index - 1].name }
+                every { locations.attack.typeRegion(card) } returns label
+            }
+        }
+
+        override fun <T> useSameSnapIn(block: () -> T): T = block()
+        override fun Duration.wait(applyMultiplier: Boolean) = Unit
+        override fun Location.click(times: Int) {
+            openers[this]?.let {
+                info = it
+                infoOpened += it
+            }
+        }
+
+        override fun Region.getPattern(tag: String): Pattern = pattern(regions[this]?.invoke() ?: "skill")
+        override fun Region.contains(image: Pattern): Boolean = key(image) == regions[this]?.invoke()
+        override fun Region.contains(images: Collection<Pattern>): Boolean = images.any { it in this }
+        override fun Region.exists(image: Pattern, timeout: Duration, similarity: Double?): Boolean = image in this
+        override fun Region.find(pattern: Pattern, similarity: Double?): Match? =
+            if (pattern in this) Match(this, 1.0) else null
+
+        override fun Pattern.find(pattern: Pattern, similarity: Double?): Match? =
+            if (key(this) == key(pattern)) Match(Region(0, 0, 1, 1), 1.0) else null
+    }
+
+    private val command = AutoSkillCommand.parse("4^1,&1qab")
+    private fun usage(turn: Int) = (command[0, turn].last() as AutoSkillAction.Atk).toNPUsage()
+
+    @Test
+    fun repeatedRunsRefreshFromInfoAndTapOnlyDeclaredMembersQabWithoutLauncherInput() {
+        val screen = Screen()
+        val tracker = ServantTracker(screen, mockk(relaxed = true), command)
+        val caster = mockk<Caster>(relaxed = true)
+        val taps = mutableListOf<CommandCard>()
+        every { caster.use(any<CommandCard.Face>()) } answers { taps += firstArg<CommandCard.Face>() }
+        every { caster.use(any<CommandCard.NP>()) } answers { taps += firstArg<CommandCard.NP>() }
+        val config = mockk<IBattleConfig>().apply {
+            every { useServantPriority } returns emptyList()
+            every { useChainPriority } returns emptyList()
+            every { braveChains } returns emptyList()
+            every { rearrangeCards } returns emptyList()
+        }
+        val card = Card(
+            screen,
+            tracker,
+            mockk(relaxed = true),
+            SpamConfigPerTeamSlot(emptyList()),
+            caster,
+            CardParser(screen, tracker),
+            FaceCardPriority(CardPriorityPerWave.default, mockk()),
+            config,
+        )
+        repeat(2) { round ->
+            screen.support = if (round == 0) null else FieldSlot.A
+            screen.party[FieldSlot.A] = "base"
+            tracker.beginTurn()
+            tracker.prepareNpTransformation(usage(0))
+            screen.faces = listOf("second", "base", "base", "third", "base")
+            card.clickCommandCards(card.readCommandCards(strictOwner = true), usage(0))
+            screen.party[FieldSlot.A] = "super"
+            screen.faces = listOf("second", "super", "super", "third", "super")
+            tracker.resolvePendingNpTransformation()
+            tracker.beginTurn()
+            val hand = card.readCommandCards(strictOwner = true, strictColors = true)
+            assertEquals(listOf(TeamSlot.B, TeamSlot.A, TeamSlot.A, TeamSlot.C, TeamSlot.A), hand.map { it.servant })
+            card.clickCommandCards(hand, usage(1))
+            tracker.nextRun()
+        }
+        assertEquals(listOf(FieldSlot.A, FieldSlot.B, FieldSlot.C, FieldSlot.A).let { it + it }, screen.infoOpened)
+        val oneRun = listOf(
+            CommandCard.NP.A,
+            CommandCard.Face.D,
+            CommandCard.Face.E,
+            CommandCard.Face.C,
+            CommandCard.Face.B,
+            CommandCard.Face.E,
+        )
+        assertEquals(oneRun + oneRun, taps)
+        tracker.close()
+    }
+
+    @Test
+    fun observedDepartureIsNotLearnedAsAnNpForm() {
+        val screen = Screen()
+        val tracker = ServantTracker(screen, mockk(relaxed = true), command)
+        tracker.beginTurn()
+        tracker.prepareNpTransformation(usage(0))
+        tracker.armNpTransformation(usage(0), setOf(CommandCard.NP.A))
+        screen.party.remove(FieldSlot.A)
+        tracker.notePossibleNpDeparture()
+        screen.party[FieldSlot.A] = "replacement"
+        assertFailsWith<AutoBattle.BattleExitException> { tracker.resolvePendingNpTransformation() }
+        assertEquals(listOf(FieldSlot.A, FieldSlot.B, FieldSlot.C), screen.infoOpened)
+        tracker.close()
+    }
+}

@@ -1,23 +1,17 @@
-name: Publish wiki
+# Retired in Personal Order. Original reference set retained so the upstream
+# generated lockfile remains valid until official gh actions-lock regeneration.
+# No credentials, publication, branch changes, comment actions or external sync run.
+name: Retired upstream publish-wiki
 
 on:
-  push:
-    branches:
-      - master
-    paths:
-      - 'wiki/**'
-      - '.github/workflows/publish-wiki.yml'
   workflow_dispatch:
 
-concurrency:
-  group: publish-wiki
-  cancel-in-progress: true
-permissions:
-  contents: write
+permissions: {}
+
 jobs:
-  publish-wiki:
+  retired:
+    if: ${{ false }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-
       - uses: Andrew-Chen-Wang/github-wiki-action@v5.0.6

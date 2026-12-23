@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.ui.skill_maker
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,13 +11,18 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -28,11 +34,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
 import io.github.fate_grand_automata.scripts.models.AutoSkillAction
 import io.github.fate_grand_automata.scripts.models.CommandCard
+import io.github.fate_grand_automata.scripts.models.StrictCardOrder
+import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.ui.FGATitle
 import io.github.fate_grand_automata.ui.VectorIcon
 import io.github.fate_grand_automata.ui.icon
@@ -205,8 +216,136 @@ fun SkillMakerAtk(
 
         var npSequence by rememberSaveable { mutableStateOf("") }
         var cardsBeforeNp by rememberSaveable { mutableIntStateOf(0) }
-
         var numberOfNPs by rememberSaveable { mutableIntStateOf(0) }
+
+        var strictMode by rememberSaveable { mutableStateOf(false) }
+        var strictSequence by rememberSaveable { mutableStateOf("") }
+        var strictOwner by rememberSaveable { mutableIntStateOf(0) }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                stringResource(
+                    if (strictMode) R.string.fga_po_strict_order else R.string.fga_po_normal_priority,
+                ),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            val strictModeLabel = stringResource(R.string.fga_po_strict_order)
+            Switch(
+                checked = strictMode,
+                onCheckedChange = { strictMode = it },
+                modifier = Modifier.semantics { contentDescription = strictModeLabel },
+            )
+        }
+
+        if (strictMode) {
+            val order = if (strictSequence.length == 3 && strictSequence.all { it in "QAB" }) {
+                StrictCardOrder(
+                    colors = strictSequence.map { code ->
+                        when (code) {
+                            'Q' -> CardTypeEnum.Quick
+                            'A' -> CardTypeEnum.Arts
+                            else -> CardTypeEnum.Buster
+                        }
+                    },
+                    owner = TeamSlot.list.firstOrNull { it.position == strictOwner },
+                )
+            } else {
+                null
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    stringResource(R.string.fga_po_strict_help),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    listOf("Q", "A", "B").forEach { code ->
+                        Button(
+                            enabled = strictSequence.length < 3,
+                            onClick = { strictSequence += code },
+                        ) {
+                            Text(code)
+                        }
+                    }
+                    TextButton(
+                        enabled = strictSequence.isNotEmpty(),
+                        onClick = { strictSequence = strictSequence.dropLast(1) },
+                    ) {
+                        Text(stringResource(R.string.fga_po_strict_undo))
+                    }
+                    Text(
+                        text = strictSequence.padEnd(3, '–'),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                }
+                Text(stringResource(R.string.fga_po_strict_owner))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    (0..6).forEach { position ->
+                        FilterChip(
+                            selected = strictOwner == position,
+                            onClick = { strictOwner = position },
+                            label = {
+                                Text(
+                                    if (position == 0) {
+                                        stringResource(R.string.fga_po_strict_any_owner)
+                                    } else {
+                                        position.toString()
+                                    },
+                                )
+                            },
+                        )
+                    }
+                }
+                if (order != null) {
+                    Text(
+                        stringResource(R.string.fga_po_strict_command_preview, order.toString()),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.End,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Button(
+                    enabled = order != null,
+                    onClick = {
+                        order?.let { onNextTurn(AutoSkillAction.Atk(emptySet(), 0, strictCards = it)) }
+                    },
+                    modifier = Modifier.padding(end = 16.dp),
+                ) {
+                    Text(stringResource(R.string.skill_maker_atk_next_turn))
+                }
+
+                ButtonWithIcon(
+                    text = R.string.skill_maker_atk_next_wave,
+                    icon = icon(Icons.Default.FastForward),
+                    enabled = order != null,
+                    onClick = {
+                        order?.let { onNextWave(AutoSkillAction.Atk(emptySet(), 0, strictCards = it)) }
+                    },
+                )
+            }
+            return@Column
+        }
 
         SelectNps(
             numberOfCardsSelected = cardsBeforeNp,

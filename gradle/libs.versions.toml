@@ -24,7 +24,6 @@ spotless_version = "8.12.0"
 ktlint_version = "1.8.0"
 accompanist_version = "0.37.3"
 
-google_android_play_version = "2.1.0"
 
 activity_version = "1.13.0"
 mockk_version = "1.14.12"
@@ -82,7 +81,6 @@ androidx-lifecycle-viewmodel-navigation3 = { module = "androidx.lifecycle:lifecy
 accompanist-permissions = { group = "com.google.accompanist", name = "accompanist-permissions", version.ref = "accompanist_version" }
 
 # Google Android play app update
-google-android-play-update-ktx = { group = "com.google.android.play", name = "app-update-ktx", version.ref = "google_android_play_version" }
 
 # Activity
 androidx-activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "activity_version" }

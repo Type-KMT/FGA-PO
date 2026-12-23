@@ -29,6 +29,32 @@ class BattleConfigFileTest {
         assertThat(decoded["battle_config_mat"] as List<*>).containsOnly("Proof", "Bone")
     }
 
+    @Test
+    fun `personal card commands retain their exact text and other preferences`() {
+        val command = "&2QAB,&bbb,#,4~1qab2ABQ,&1bqa,#,4^1,&1qab"
+        val decoded = roundTrip(
+            mapOf(
+                "autoskill_name" to "Test config",
+                "autoskill_cmd" to command,
+                "po_card_swap_detection" to true,
+                "use_servant_priority" to true,
+                "shuffle_cards_wave" to 3,
+            ),
+        )
+
+        assertThat(decoded["autoskill_cmd"]).isEqualTo(command)
+        assertThat(decoded["po_card_swap_detection"]).isEqualTo(true)
+        assertThat(decoded["autoskill_name"]).isEqualTo("Test config")
+        assertThat(decoded["use_servant_priority"]).isEqualTo(true)
+        assertThat(decoded["shuffle_cards_wave"]).isEqualTo(3)
+    }
+
+    @Test
+    fun `legacy commands preserve their original text`() {
+        val command = "a1b2c3,0,#,d"
+        assertThat(roundTrip(mapOf("autoskill_cmd" to command))["autoskill_cmd"]).isEqualTo(command)
+    }
+
     /*
      * An int decoded as a double is not an Int, and the import side drops what it cannot type,
      * so a widened number would silently reset the preference to its default.

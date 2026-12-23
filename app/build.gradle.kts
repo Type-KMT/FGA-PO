@@ -30,26 +30,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.fate_grand_automata"
+        applicationId = "io.github.typekmt.fga.po"
         minSdk = 24
         targetSdk = 36
-        versionCode = System.getenv("FGA_VERSION_CODE")?.toInt() ?: 1
-        versionName = System.getenv("FGA_VERSION_NAME") ?: System.getenv("FGA_VERSION_CODE") ?: "0.1.0"
-    }
-
-    signingConfigs {
-        getByName("debug") {
-            storeFile = file("fgadebug.keystore")
-            storePassword = "123abc"
-            keyAlias = "fgadebug"
-            keyPassword = "123abc"
-        }
-        create("release") {
-            storeFile = file("fgautomata.keystore")
-            storePassword = System.getenv("KEYSTORE_PASS")
-            keyAlias = "fgautomata"
-            keyPassword = System.getenv("KEYSTORE_PASS")
-        }
+        versionCode = System.getenv("FGA_PO_VERSION_CODE")?.toInt()?.also { require(it in 1..2_100_000_000) } ?: 1
+        versionName = System.getenv("FGA_PO_VERSION_NAME") ?: "0.1.0"
     }
 
     buildTypes {
@@ -63,7 +48,8 @@ android {
             // TODO test app extensively before enabling
             // isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            // Personal Order release builds must remain unsigned.
+            signingConfig = null
         }
         create("ci") {
             initWith(getByName("release"))
@@ -148,7 +134,6 @@ dependencies {
 
     implementation(libs.accompanist.permissions)
 
-    implementation(libs.google.android.play.update.ktx)
     implementation(libs.coil)
     implementation(libs.coil.gif)
 

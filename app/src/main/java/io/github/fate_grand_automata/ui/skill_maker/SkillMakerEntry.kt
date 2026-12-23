@@ -49,7 +49,10 @@ sealed class SkillMakerEntry {
 
         override fun toString() = when (action) {
             is AutoSkillAction.Atk -> {
-                if (action == AutoSkillAction.Atk.noOp()) {
+                val strictCards = action.strictCards
+                if (strictCards != null) {
+                    strictCards.toString()
+                } else if (action == AutoSkillAction.Atk.noOp()) {
                     "0"
                 } else {
                     val cardsBeforeNP = if (action.cardsBeforeNP > 0) {
@@ -60,7 +63,8 @@ sealed class SkillMakerEntry {
 
                     cardsBeforeNP + action.nps.joinToString("") {
                         it.autoSkillCode.toString()
-                    }
+                    } + action.servantColors?.toString().orEmpty() +
+                        action.npTransformOwner?.let { "^${it.position}" }.orEmpty()
                 }
             }
 
