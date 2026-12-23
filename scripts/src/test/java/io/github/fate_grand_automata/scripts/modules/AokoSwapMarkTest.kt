@@ -51,8 +51,8 @@ class AokoSwapMarkTest {
         return result
     }
 
-    private val ring = mapOf(112 to 155, 123 to 145, 103 to 140, 97 to 125, 110 to 24)
-    private val plain = mapOf(112 to 67, 123 to 40, 103 to 40, 97 to 70, 110 to 30)
+    private val ring = mapOf(112 to 155, 123 to 145, 103 to 140, 97 to 125, 110 to 24, 101 to 169, 121 to 181)
+    private val plain = mapOf(112 to 67, 123 to 40, 103 to 40, 97 to 70, 110 to 30, 130 to 20, 101 to 30, 121 to 35)
 
     @Test
     fun anchoredRingAndClearAreSeparate() {
@@ -65,6 +65,40 @@ class AokoSwapMarkTest {
         assertEquals(AokoSwapMark.UNKNOWN, classify(ring + (103 to 34)))
         assertEquals(AokoSwapMark.UNKNOWN, classify(ring + (110 to 100)))
         assertEquals(AokoSwapMark.UNKNOWN, classify(plain + (123 to 80)))
+    }
+
+    @Test
+    fun cardinalSpotsWithoutArcsOrDarkSpotsWithRingFragmentsAreAmbiguous() {
+        for (arc in listOf(101, 121)) {
+            assertEquals(AokoSwapMark.UNKNOWN, classify(ring + (arc to 108)))
+            assertEquals(AokoSwapMark.UNKNOWN, classify(plain + (arc to 71)))
+        }
+        assertEquals(AokoSwapMark.UNKNOWN, classify(ring + mapOf(101 to 25, 121 to 30)))
+        assertEquals(AokoSwapMark.UNKNOWN, classify(plain + mapOf(101 to 165, 121 to 185)))
+    }
+
+    @Test
+    fun rightSideBackgroundNeedsIndependentEvidenceToBeClear() {
+        val background = plain + mapOf(123 to 96, 130 to 135)
+        assertEquals(AokoSwapMark.CLEAR, classify(background))
+        // A luminous point without outward continuation or a partially visible arc is ambiguous.
+        assertEquals(AokoSwapMark.UNKNOWN, classify(background + (130 to 128)))
+        assertEquals(AokoSwapMark.UNKNOWN, classify(background + mapOf(123 to 108, 130 to 109)))
+        assertEquals(AokoSwapMark.UNKNOWN, classify(background + (101 to 71)))
+        assertEquals(AokoSwapMark.UNKNOWN, classify(background + (121 to 71)))
+        assertEquals(AokoSwapMark.UNKNOWN, classify(background + mapOf(101 to 150, 121 to 165)))
+        assertEquals(AokoSwapMark.UNKNOWN, classify(background + (123 to 109)))
+        assertEquals(AokoSwapMark.UNKNOWN, classify(background + (110 to 71)))
+        // Original probes fit; the extra outside evidence is clipped by the ROI.
+        assertEquals(AokoSwapMark.UNKNOWN, classify(background, Region(126, 10, 89, 26)))
+    }
+
+    @Test
+    fun sameBackgroundBesideRealRingCannotTurnItIntoAnOrdinaryBuster() {
+        val ringWithBackground = ring + mapOf(130 to 135, 101 to 169, 121 to 181)
+        assertEquals(AokoSwapMark.PRESENT, classify(ringWithBackground))
+        assertEquals(AokoSwapMark.UNKNOWN, classify(ringWithBackground + (123 to 96)))
+        assertEquals(AokoSwapMark.UNKNOWN, classify(ringWithBackground + (97 to 80)))
     }
 
     @Test
