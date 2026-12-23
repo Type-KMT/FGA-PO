@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material3.Card
@@ -27,6 +28,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.prefs.core.AppThemeMode
 import io.github.fate_grand_automata.prefs.core.GameAreaMode
 import io.github.fate_grand_automata.prefs.core.Pref
 import io.github.fate_grand_automata.shizuku.SHIZUKU_PERMISSION_REQUEST_CODE
@@ -49,6 +51,19 @@ fun SettingsEntries.advancedGroup(vm: SettingsViewModel, goToFineTune: () -> Uni
             hint = stringResource(R.string.p_app_language_summary),
             icon = icon(Icons.Default.Language),
             entries = LanguagePref.availableLanguages(),
+        )
+    }
+
+    item {
+        prefs.appTheme.ListPreference(
+            title = stringResource(R.string.po_theme_title),
+            icon = icon(Icons.Default.Brightness6),
+            entries = mapOf(
+                AppThemeMode.System to stringResource(R.string.po_theme_system),
+                AppThemeMode.Light to stringResource(R.string.po_theme_light),
+                AppThemeMode.Dark to stringResource(R.string.po_theme_dark),
+                AppThemeMode.Oled to stringResource(R.string.po_theme_oled),
+            ),
         )
     }
 

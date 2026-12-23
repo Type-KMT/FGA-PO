@@ -19,6 +19,8 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
         const val CURRENT_ONBOARDING_VERSION = 2
     }
 
+    val appTheme = maker.appThemeMode()
+
     val onboardingCompletedVersion = maker.int("onboarding_completed_version")
 
     val scriptMode = maker.enum("script_mode", ScriptModeEnum.Battle)

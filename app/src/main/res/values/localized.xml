@@ -684,6 +684,11 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="fga_po_strict_command_preview">Command: %1$s</string>
     <string name="fga_po_strict_failure">Strict card selection failed: %1$s. The requested cards could not all be identified. No substitute cards were selected.</string>
     <string name="fga_po_strict_requires_accessibility">Personal card selection requires screen capture (MediaProjection) and Accessibility. Disable root screenshots and Shizuku before running this command.</string>
+    <string name="po_theme_title">App theme</string>
+    <string name="po_theme_system">Follow system</string>
+    <string name="po_theme_light">Light</string>
+    <string name="po_theme_dark">Dark</string>
+    <string name="po_theme_oled">OLED black</string>
     <string name="fga_po_repair_title">Invalid skill command</string>
     <string name="fga_po_skill_parse_error">Invalid skill command: %1$s</string>
     <string name="fga_po_strict_syntax_help">Strict order: &amp;qab selects Quick, Arts, Buster; &amp;1qab limits them to servant 1 in the original party. Use exactly three letters; do not combine with NP or cards before NP in the same turn. Missing or unidentified cards stop the run.</string>

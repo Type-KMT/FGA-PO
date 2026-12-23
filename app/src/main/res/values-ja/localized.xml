@@ -699,6 +699,11 @@ Shizukuアプリでサービスを開始してください。
     <string name="fga_po_strict_command_preview">コマンド：%1$s</string>
     <string name="fga_po_strict_failure">厳密指定に失敗しました：%1$s。指定したカードをすべて識別できませんでした。代わりのカードは選択していません。</string>
     <string name="fga_po_strict_requires_accessibility">厳密指定・サーヴァント別カード色優先には画面キャプチャ（MediaProjection）とユーザー補助が必要です。rootによるスクリーンショットとShizukuを無効にしてから実行してください。</string>
+    <string name="po_theme_title">アプリのテーマ</string>
+    <string name="po_theme_system">システム設定に従う</string>
+    <string name="po_theme_light">ライト</string>
+    <string name="po_theme_dark">ダーク（本家配色）</string>
+    <string name="po_theme_oled">OLEDブラック</string>
     <string name="fga_po_repair_title">無効なスキルコマンド</string>
     <string name="fga_po_skill_parse_error">無効なスキルコマンド：%1$s</string>
     <string name="fga_po_strict_syntax_help">厳密指定：&amp;qab は Quick → Arts → Buster。&amp;1qab は編成時1番のサーヴァントに限定します。カード色を3文字指定し、同じターンに宝具・宝具前のカードを指定しないでください。不足・識別不能なら停止します。</string>
