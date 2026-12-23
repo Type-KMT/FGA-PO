@@ -11,12 +11,15 @@ import io.github.lib_automata.Size
 internal enum class AokoSwapMark { PRESENT, CLEAR, UNKNOWN }
 
 /** Image-space cells relative to the existing 720p Buster text match, never to a hand slot or the screen. */
-private enum class MarkCell(val area: Region) {
-    TOP(Region(112, 8, 8, 6)),
+private enum class MarkCell(val area: Region, val darkLimit: Int = 70, val brightLimit: Int = 108) {
+    TOP(Region(112, 8, 8, 6), 92),
     RIGHT(Region(123, 20, 5, 8)),
     BOTTOM(Region(103, 35, 9, 4)),
-    LEFT(Region(97, 20, 5, 8)),
+    LEFT(Region(97, 20, 5, 8), 92),
     CENTER(Region(110, 21, 6, 6)),
+    UPPER_LEFT_ARC(Region(101, 13, 4, 4)),
+    LOWER_RIGHT_ARC(Region(121, 30, 4, 4)),
+    OUTSIDE_RIGHT(Region(130, 22, 5, 5), brightLimit = 128),
 }
 
 private enum class Tone { DARK, MID, BRIGHT }
@@ -26,7 +29,8 @@ private fun Pattern.brighterThan(level: Int): Boolean = threshold(level / 255.0)
 /**
  * Reads only the frozen, grayscale card-type ROI already used by the parser. A high-confidence
  * Buster glyph anchors a compact bright circular rim around a dark center. No image extracted
- * from the game is stored. Mixed rim evidence is ambiguous, not a missing marker.
+ * from the game is stored. A right-side HUD edge is distinguished from a partial ring
+ * by probing beyond the rim and at two other, non-overlapping points on its circumference.
  *
  * CLEAR by itself does not prove the other Buster will change. The planner must corroborate it
  * with exactly one marked Buster belonging to the same servant before selecting either.
@@ -40,28 +44,38 @@ internal fun IFgoAutomataApi.aokoSwapMark(card: CommandCard.Face): AokoSwapMark 
         val anchor = roi.findBestMatch(buster, maxOf(0.88, prefs.platformPrefs.minSimilarity))
             ?: return@use AokoSwapMark.UNKNOWN
         val bounds = Region(0, 0, roi.width, roi.height)
-        val tones = mutableMapOf<MarkCell, Tone>()
-        for (cell in MarkCell.entries) {
+        fun tone(cell: MarkCell): Tone? {
             val area = cell.area + anchor.region.location
-            if (area !in bounds) return@use AokoSwapMark.UNKNOWN
-            val darkLimit = if (cell == MarkCell.TOP || cell == MarkCell.LEFT) 92 else 70
+            if (area !in bounds) return null
             // INTER_AREA shrinking to one pixel gives the mean over the cell. Never store the frame.
-            tones[cell] = roi.crop(area).use { patch ->
+            return roi.crop(area).use { patch ->
                 patch.resize(Size(1, 1)).use { mean ->
                     when {
-                        mean.brighterThan(108) -> Tone.BRIGHT
-                        mean.brighterThan(darkLimit) -> Tone.MID
+                        mean.brighterThan(cell.brightLimit) -> Tone.BRIGHT
+                        mean.brighterThan(cell.darkLimit) -> Tone.MID
                         else -> Tone.DARK
                     }
                 }
             }
         }
 
-        val rim = listOf(MarkCell.TOP, MarkCell.RIGHT, MarkCell.BOTTOM, MarkCell.LEFT)
+        if (tone(MarkCell.CENTER) != Tone.DARK) return@use AokoSwapMark.UNKNOWN
+        val rim = listOf(MarkCell.TOP, MarkCell.RIGHT, MarkCell.BOTTOM, MarkCell.LEFT).map(::tone)
+        // Four isolated bright points are not a ring; four dark points can hide an obscured one.
+        val arcs = listOf(MarkCell.UPPER_LEFT_ARC, MarkCell.LOWER_RIGHT_ARC).map(::tone)
         when {
-            tones[MarkCell.CENTER] != Tone.DARK -> AokoSwapMark.UNKNOWN
-            rim.all { tones[it] == Tone.BRIGHT } -> AokoSwapMark.PRESENT
-            rim.all { tones[it] == Tone.DARK } -> AokoSwapMark.CLEAR
+            rim.all { it == Tone.BRIGHT } && arcs.all { it == Tone.BRIGHT } -> AokoSwapMark.PRESENT
+
+            rim.all { it == Tone.DARK } && arcs.all { it == Tone.DARK } -> AokoSwapMark.CLEAR
+
+            // If only the right rim is intermediate, it may lie on the edge of a bright
+            // background status icon. Require that the brightness continues *outside* the rim
+            // (outside >128, right <=108), and that both diagonal arc segments are dark.
+            // A clipped or mixed sample is not CLEAR.
+            rim == listOf(Tone.DARK, Tone.MID, Tone.DARK, Tone.DARK) &&
+                tone(MarkCell.OUTSIDE_RIGHT) == Tone.BRIGHT &&
+                arcs.all { it == Tone.DARK } -> AokoSwapMark.CLEAR
+
             else -> AokoSwapMark.UNKNOWN
         }
     }
