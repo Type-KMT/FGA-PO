@@ -62,6 +62,13 @@ class AokoSwapMarkTest {
     private val plain = mapOf(112 to 67, 123 to 40, 103 to 40, 97 to 70, 110 to 30, 130 to 20, 101 to 30, 121 to 35)
 
     @Test
+    fun fringeIncludesLimitsButRequiresTheEntireExterior() {
+        val edge = plain + mapOf(123 to 74, 122 to 70, 130 to 50)
+        assertEquals(AokoSwapMark.CLEAR, classify(edge, Region(121, 12, 89, 26), belowRight = 70))
+        assertEquals(AokoSwapMark.UNKNOWN, classify(edge, Region(122, 12, 89, 26), belowRight = 70))
+    }
+
+    @Test
     fun resampledRightEdgeRequiresDarkNeighborsAndExterior() {
         val fringe = plain + mapOf(123 to 71, 122 to 58, 130 to 38)
         for (card in CommandCard.Face.list) {

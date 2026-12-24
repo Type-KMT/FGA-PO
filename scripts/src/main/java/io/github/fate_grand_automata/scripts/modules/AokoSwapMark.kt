@@ -33,6 +33,7 @@ private fun Pattern.brighterThan(level: Int): Boolean = threshold(level / 255.0)
  * Buster glyph anchors a compact bright circular rim around a dark center. No image extracted
  * from the game is stored. A right-side HUD edge is distinguished from a partial ring
  * by probing beyond the rim and at two other, non-overlapping points on its circumference.
+ * A faint right fringe also requires dark samples above and below it and a darker exterior.
  *
  * CLEAR by itself does not prove the other Buster will change. The planner must corroborate it
  * with exactly one marked Buster belonging to the same servant before selecting either.
