@@ -8,6 +8,7 @@ import androidx.annotation.RequiresApi
 import io.github.fate_grand_automata.scripts.prefs.IGesturesPreferences
 import io.github.lib_automata.GestureService
 import io.github.lib_automata.Location
+import io.github.lib_automata.SingleStroke
 import io.github.lib_automata.Waiter
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -27,7 +28,8 @@ import kotlin.math.sqrt
 class AccessibilityGestures @Inject constructor(
     private val gesturePrefs: IGesturesPreferences,
     private val wait: Waiter,
-) : GestureService {
+) : GestureService,
+    SingleStroke {
     fun Path.moveTo(location: Location) = apply {
         moveTo(location.x.toFloat(), location.y.toFloat())
     }
@@ -133,6 +135,16 @@ class AccessibilityGestures @Inject constructor(
         }
     }
 
+    override fun tap(location: Location): Boolean = runBlocking {
+        performGesture(
+            GestureDescription.StrokeDescription(
+                Path().moveTo(location),
+                0,
+                gesturePrefs.clickDuration.inWholeMilliseconds,
+            ),
+        )
+    }
+
     override fun click(location: Location, times: Int) = runBlocking {
         val swipePath = Path().moveTo(location)
 
@@ -167,7 +179,9 @@ class AccessibilityGestures @Inject constructor(
                 }
             }
 
-            TapperService.instance?.dispatchGesture(gestureDesc, callback, null)
+            if (TapperService.instance?.dispatchGesture(gestureDesc, callback, null) != true) {
+                it.resume(false)
+            }
         }
 
     override fun close() {}

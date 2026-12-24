@@ -20,6 +20,7 @@ import io.github.fate_grand_automata.scripts.modules.ServantTracker
 import io.github.fate_grand_automata.scripts.modules.Support
 import io.github.fate_grand_automata.scripts.modules.Withdraw
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
+import io.github.lib_automata.Clicker
 import io.github.lib_automata.EntryPoint
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.Match
@@ -44,6 +45,7 @@ fun IFgoAutomataApi.isInventoryFull() = images[Images.InventoryFull] in location
 class AutoBattle @Inject constructor(
     exitManager: ExitManager,
     api: IFgoAutomataApi,
+    private val clicker: Clicker,
     private val state: BattleState,
     private val battle: Battle,
     private val support: Support,
@@ -92,10 +94,18 @@ class AutoBattle @Inject constructor(
     // for tracking whether the story skip button could be visible in the current screen
     private var storySkipPossible = true
 
-    // for tracking whether to check for servant death and wave transition animations
-    private var isInBattle = false
-    private var startingQuest = false
-    private val betterFgo get() = prefs.gameServer.betterFgo
+    private val skip by lazy {
+        AnimationSkip(
+            enabled = prefs.gameServer.betterFgo && !prefs.useShizuku,
+            pause = { it.wait(applyMultiplier = false) },
+            tap = { clicker.tap(locations.battle.battleSafeMiddleOfScreenClick) },
+        )
+    }
+
+    private fun leaveBattle() {
+        skip.leaveBattle()
+        servantTracker.abandonNpTransformation()
+    }
 
     private var canScreenshotBondCE = false
 
@@ -183,7 +193,7 @@ class AutoBattle @Inject constructor(
             { connectionRetry.needsToRetry() } to { connectionRetry.retry() },
             { battle.isIdle() } to {
                 storySkipPossible = false
-                isInBattle = true
+                skip.enterBattle()
                 battle.performBattle()
             },
             { isInMenu() } to { menu() },
@@ -195,7 +205,10 @@ class AutoBattle @Inject constructor(
             { isRepeatScreen() } to { repeatQuest() },
             { isInOrdealCallOutOfPodsScreen() } to { ordealCallOutOfPods() },
             { isInInterludeEndScreen() } to { locations.interludeCloseClick.click() },
-            { withdraw.needsToWithdraw() } to { withdraw.withdraw() },
+            { withdraw.needsToWithdraw() } to {
+                leaveBattle()
+                withdraw.withdraw()
+            },
             { needsToStorySkip() } to { skipStory() },
             { isFriendRequestScreen() } to { skipFriendRequestScreen() },
             { isBond10CEReward() } to { bond10CEReward() },
@@ -209,45 +222,24 @@ class AutoBattle @Inject constructor(
                 if (!servantTracker.awaitingNp) locations.battle.battleSafeMiddleOfScreenClick.click()
             },
             { isRankUp() } to { locations.middleOfScreenClick.click() },
-            { !servantTracker.awaitingNp && !betterFgo && isBetweenWaves() } to
+            { !servantTracker.awaitingNp && !skip.enabled && isBetweenWaves() } to
                 { locations.battle.battleSafeMiddleOfScreenClick.click() },
         )
 
-        val skip = AnimationSkip(betterFgo)
-        // Loop through SCREENS until a Validator returns true
         while (true) {
             servantTracker.checkNpTransformationTimeout()
-            var fade: Fade? = null
-            val actor = useSameSnapIn {
-                screens
-                    .asSequence()
-                    .filter { (validator, _) -> validator() }
-                    .map { (_, actor) -> actor }
-                    .firstOrNull().also { action ->
-                        if (betterFgo && action == null && (startingQuest || isInBattle)) {
-                            fade = detectFade()
-                        }
-                    }
+            val (actor, fade) = useSameSnapIn {
+                val action = screens.entries.firstOrNull { it.key() }?.value
+                action to if (action == null && skip.scanning) detectFade() else null
             }
 
-            if (betterFgo) {
-                if (skip.observe(fade, isInBattle, startingQuest, servantTracker.awaitingNp)) {
-                    locations.battle.battleSafeMiddleOfScreenClick.click(2)
-                }
-                if (fade != null) {
-                    // Poll again quickly, running all higher-priority detectors on the new frame.
-                    0.08.seconds.wait()
-                    continue
-                }
+            if (actor != null) {
+                skip.interrupt()
+                actor()
+            } else if (skip.poll(fade, { servantTracker.awaitingNp }, { useSameSnapIn { detectFade() } })) {
+                continue
             }
-            if (actor != null) startingQuest = false
-            actor?.invoke()
-
-            if (betterFgo && (startingQuest || isInBattle) && actor == null) {
-                0.15.seconds.wait()
-            } else {
-                0.5.seconds.wait()
-            }
+            0.5.seconds.wait()
         }
     }
 
@@ -260,6 +252,7 @@ class AutoBattle @Inject constructor(
      * Resets the battle state, clicks on the quest and refills the AP if needed.
      */
     private fun menu() {
+        leaveBattle()
         // In case the repeat loop breaks and we end up in menu (like withdrawing from quests)
         isContinuing = false
 
@@ -332,7 +325,7 @@ class AutoBattle @Inject constructor(
 
     private fun isCeRewardDetails() = images[Images.CEDetails] in locations.resultCeRewardDetailsRegion
 
-    private fun isDeathAnimation() = isInBattle && FieldSlot.list
+    private fun isDeathAnimation() = skip.inBattle && FieldSlot.list
         .map { locations.battle.servantPresentRegion(it) }
         .count { it.exists(images[Images.ServantExist], similarity = 0.70) } in 1..2
 
@@ -353,8 +346,7 @@ class AutoBattle @Inject constructor(
      * Clicks through the reward screens.
      */
     private fun result() {
-        servantTracker.abandonNpTransformation()
-        isInBattle = false
+        leaveBattle()
         locations.resultClick.click(
             times = if (prefs.screenshotBond) 5 else 15,
         )
@@ -364,7 +356,7 @@ class AutoBattle @Inject constructor(
     private fun isInDropsScreen() = images[Images.MatRewards] in locations.resultMatRewardsRegion
 
     private fun dropScreen() {
-        servantTracker.abandonNpTransformation()
+        leaveBattle()
         canScreenshotBondCE = false
 
         ceDropsTracker.lookForCEDrops()
@@ -400,7 +392,7 @@ class AutoBattle @Inject constructor(
     private fun isRepeatScreen() = findRepeatButton() != null
 
     private fun repeatQuest() {
-        servantTracker.abandonNpTransformation()
+        leaveBattle()
         // Needed to show we don't need to enter the "StartQuest" function
         isContinuing = true
         storySkipPossible = false
@@ -437,7 +429,7 @@ class AutoBattle @Inject constructor(
      * Handles the quest rewards screen.
      */
     private fun questReward() {
-        servantTracker.abandonNpTransformation()
+        leaveBattle()
         if (prefs.stopOnFirstClearRewards) {
             // Count the current run
             state.nextRun()
@@ -450,7 +442,7 @@ class AutoBattle @Inject constructor(
 
     // Selections Support option
     private fun support() {
-        servantTracker.abandonNpTransformation()
+        leaveBattle()
         canScreenshotBondCE = false
 
         support.selectSupport()
@@ -462,9 +454,9 @@ class AutoBattle @Inject constructor(
             // Wait timer till battle starts.
             // Uses less battery to wait than to search for images for a few seconds.
             // Adjust according to device.
-            if (!betterFgo) 5.seconds.wait()
+            if (!skip.enabled) 5.seconds.wait()
         }
-        startingQuest = betterFgo
+        skip.startQuest(isContinuing)
     }
 
     /**
@@ -479,14 +471,9 @@ class AutoBattle @Inject constructor(
         locations.menuStorySkipYesClick.click()
     }
 
-    // A dark/bright centre alone cannot rule out UI around the edges.
-    private fun detectFade() = when {
-        locations.scriptArea.isBlack() -> Fade.BLACK
-        isInBattle && locations.scriptArea.isWhite() -> Fade.WHITE
-        else -> null
-    }
+    private fun detectFade() = skip.detect(locations.fadeSamples, { it.isBlack() }, { it.isWhite() })
 
-    private fun isBetweenWaves() = isInBattle && locations.npStartedRegion.isBlack()
+    private fun isBetweenWaves() = skip.inBattle && locations.npStartedRegion.isBlack()
 
     private fun isRankUp() = images[Images.RankUp] in locations.rankUpRegion
 
@@ -500,7 +487,7 @@ class AutoBattle @Inject constructor(
 
         locations.menuStartQuestClick.click()
 
-        2.seconds.wait()
+        2.seconds.wait(applyMultiplier = !skip.enabled)
 
         storySkipPossible = true
     }
