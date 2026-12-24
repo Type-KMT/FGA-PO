@@ -1,8 +1,11 @@
 package io.github.fate_grand_automata.shizuku
 
+import android.os.RemoteException
 import android.os.SystemClock
 import android.view.MotionEvent
 import io.github.fate_grand_automata.scripts.prefs.IGesturesPreferences
+import io.github.fate_grand_automata.util.KnownException
+import io.github.fate_grand_automata.util.requireGesture
 import io.github.lib_automata.GestureService
 import io.github.lib_automata.Location
 import io.github.lib_automata.Waiter
@@ -29,16 +32,16 @@ class ShizukuGestures @Inject constructor(
         val moveInterval = 8.milliseconds
     }
 
+    // Acquired on first input, in the script thread. Never reconnect mid-run.
+    private val input by lazy { connection.service() }
+
     override fun click(location: Location, times: Int) {
         Timber.d("click $location x$times")
 
         repeat(times) {
             sleep(gesturePrefs.clickDelay)
 
-            val downTime = SystemClock.uptimeMillis()
-            touch(MotionEvent.ACTION_DOWN, location, downTime)
-            sleep(gesturePrefs.clickDuration)
-            touch(MotionEvent.ACTION_UP, location, downTime)
+            stroke(location, location) { sleep(gesturePrefs.clickDuration) }
         }
 
         wait(gesturePrefs.clickWaitTime)
@@ -51,32 +54,38 @@ class ShizukuGestures @Inject constructor(
     override fun swipe(start: Location, end: Location) {
         Timber.d("swipe $start, $end")
 
-        val downTime = SystemClock.uptimeMillis()
+        stroke(start, end) { move ->
+            sleep(fingerDownHold)
 
-        touch(MotionEvent.ACTION_DOWN, start, downTime)
-        sleep(fingerDownHold)
+            val steps = (gesturePrefs.swipeDuration / moveInterval).toInt().coerceAtLeast(1)
+            val stepDuration = gesturePrefs.swipeDuration / steps
 
-        val steps = (gesturePrefs.swipeDuration / moveInterval).toInt().coerceAtLeast(1)
-        val stepDuration = gesturePrefs.swipeDuration / steps
+            for (step in 1..steps) {
+                move(start + (end - start) * (step.toDouble() / steps))
+                sleep(stepDuration)
+            }
 
-        for (step in 1..steps) {
-            val point = start + (end - start) * (step.toDouble() / steps)
-
-            touch(MotionEvent.ACTION_MOVE, point, downTime)
-            sleep(stepDuration)
+            sleep(fingerUpHold)
         }
-
-        sleep(fingerUpHold)
-        touch(MotionEvent.ACTION_UP, end, downTime)
     }
 
-    private fun touch(action: Int, location: Location, downTime: Long) {
-        val injected = connection.call {
-            it.injectTouch(action, location.x.toFloat(), location.y.toFloat(), downTime)
-        }
-
-        if (!injected) {
-            Timber.w("Touch event $action at $location was not injected")
+    private fun stroke(start: Location, end: Location, body: ((Location) -> Unit) -> Unit) {
+        val service = input
+        val downTime = SystemClock.uptimeMillis()
+        try {
+            pressedTouch(
+                start,
+                end,
+                send = { action, point ->
+                    if (connection.connectedOrNull() !== service || !service.asBinder().isBinderAlive) {
+                        throw KnownException(KnownException.Reason.ShizukuConnectionLost)
+                    }
+                    service.injectTouch(action, point.x.toFloat(), point.y.toFloat(), downTime)
+                },
+                body,
+            )
+        } catch (_: RemoteException) {
+            throw KnownException(KnownException.Reason.ShizukuConnectionLost)
         }
     }
 
@@ -84,4 +93,30 @@ class ShizukuGestures @Inject constructor(
     private fun sleep(duration: Duration) = Thread.sleep(duration.inWholeMilliseconds)
 
     override fun close() {}
+}
+
+/** Never retry a rejected input. If DOWN was accepted, only try to release that same contact. */
+internal fun pressedTouch(
+    start: Location,
+    end: Location,
+    send: (Int, Location) -> Boolean,
+    body: ((Location) -> Unit) -> Unit,
+) {
+    requireGesture(send(MotionEvent.ACTION_DOWN, start))
+    var last = start
+    try {
+        body { point ->
+            requireGesture(send(MotionEvent.ACTION_MOVE, point))
+            last = point
+        }
+        requireGesture(send(MotionEvent.ACTION_UP, end))
+    } catch (e: Exception) {
+        try {
+            // Same binder, same down time. CANCEL is not a tap or an input retry.
+            send(MotionEvent.ACTION_CANCEL, last)
+        } catch (_: Exception) {
+            // The endpoint may already be gone. Preserve the original failure.
+        }
+        throw e
+    }
 }

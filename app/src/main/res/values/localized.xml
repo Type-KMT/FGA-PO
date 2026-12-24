@@ -611,6 +611,7 @@ Please turn on accessibility for this app from System settings. If it is already
 Go to the Shizuku app and start the Service.
 
 Alternatively, turn off \"Use Shizuku\" in Settings → Advanced."</string>
+    <string name="error_gesture_not_completed">Input was not completed. FGA stopped without retrying. Check the game screen and your input service before restarting.</string>
     <string name="error_shizuku_connection_lost">"FGA lost its connection to the Shizuku Service.
 
 Restart the Service in the Shizuku app, then try again."</string>
