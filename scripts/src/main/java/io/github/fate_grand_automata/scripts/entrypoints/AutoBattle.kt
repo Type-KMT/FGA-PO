@@ -94,6 +94,8 @@ class AutoBattle @Inject constructor(
 
     // for tracking whether to check for servant death and wave transition animations
     private var isInBattle = false
+    private var startingQuest = false
+    private val betterFgo get() = prefs.gameServer.betterFgo
 
     private var canScreenshotBondCE = false
 
@@ -185,7 +187,6 @@ class AutoBattle @Inject constructor(
                 battle.performBattle()
             },
             { isInMenu() } to { menu() },
-            { !servantTracker.awaitingNp && isStartingNp() } to { skipNp() },
             { isInBondScreen() } to { handleBondScreen() },
             { isInResult() } to { result() },
             { isInDropsScreen() } to { dropScreen() },
@@ -208,24 +209,45 @@ class AutoBattle @Inject constructor(
                 if (!servantTracker.awaitingNp) locations.battle.battleSafeMiddleOfScreenClick.click()
             },
             { isRankUp() } to { locations.middleOfScreenClick.click() },
-            { !servantTracker.awaitingNp && isBetweenWaves() } to
+            { !servantTracker.awaitingNp && !betterFgo && isBetweenWaves() } to
                 { locations.battle.battleSafeMiddleOfScreenClick.click() },
         )
 
+        val skip = AnimationSkip(betterFgo)
         // Loop through SCREENS until a Validator returns true
         while (true) {
             servantTracker.checkNpTransformationTimeout()
+            var fade: Fade? = null
             val actor = useSameSnapIn {
                 screens
                     .asSequence()
                     .filter { (validator, _) -> validator() }
                     .map { (_, actor) -> actor }
-                    .firstOrNull()
+                    .firstOrNull().also { action ->
+                        if (betterFgo && action == null && (startingQuest || isInBattle)) {
+                            fade = detectFade()
+                        }
+                    }
             }
 
+            if (betterFgo) {
+                if (skip.observe(fade, isInBattle, startingQuest, servantTracker.awaitingNp)) {
+                    locations.battle.battleSafeMiddleOfScreenClick.click(2)
+                }
+                if (fade != null) {
+                    // Poll again quickly, running all higher-priority detectors on the new frame.
+                    0.08.seconds.wait()
+                    continue
+                }
+            }
+            if (actor != null) startingQuest = false
             actor?.invoke()
 
-            0.5.seconds.wait()
+            if (betterFgo && (startingQuest || isInBattle) && actor == null) {
+                0.15.seconds.wait()
+            } else {
+                0.5.seconds.wait()
+            }
         }
     }
 
@@ -440,8 +462,9 @@ class AutoBattle @Inject constructor(
             // Wait timer till battle starts.
             // Uses less battery to wait than to search for images for a few seconds.
             // Adjust according to device.
-            5.seconds.wait()
+            if (!betterFgo) 5.seconds.wait()
         }
+        startingQuest = betterFgo
     }
 
     /**
@@ -456,23 +479,14 @@ class AutoBattle @Inject constructor(
         locations.menuStorySkipYesClick.click()
     }
 
-    /**
-     * Checks if BetterFGO is running and an NP is starting.
-     */
-    private fun isStartingNp() = prefs.gameServer.betterFgo && locations.npStartedRegion.isWhite()
-
-    /**
-     * Black screen probably means we're between waves.
-     */
-    private fun isBetweenWaves() = isInBattle && locations.npStartedRegion.isBlack()
-
-    /**
-     * Taps in the center a few times to trigger NP skip in BetterFGO.
-     */
-    private fun skipNp() {
-        0.6.seconds.wait()
-        locations.battle.battleSafeMiddleOfScreenClick.click(10)
+    // A dark/bright centre alone cannot rule out UI around the edges.
+    private fun detectFade() = when {
+        locations.scriptArea.isBlack() -> Fade.BLACK
+        isInBattle && locations.scriptArea.isWhite() -> Fade.WHITE
+        else -> null
     }
+
+    private fun isBetweenWaves() = isInBattle && locations.npStartedRegion.isBlack()
 
     private fun isRankUp() = images[Images.RankUp] in locations.rankUpRegion
 
