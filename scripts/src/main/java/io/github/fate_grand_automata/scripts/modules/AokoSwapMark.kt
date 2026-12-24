@@ -19,6 +19,8 @@ private enum class MarkCell(val area: Region, val darkLimit: Int = 70, val brigh
     CENTER(Region(110, 21, 6, 6)),
     UPPER_LEFT_ARC(Region(101, 13, 4, 4)),
     LOWER_RIGHT_ARC(Region(121, 30, 4, 4)),
+    ABOVE_RIGHT(Region(122, 16, 4, 4)),
+    BELOW_RIGHT(Region(122, 28, 4, 4)),
     OUTSIDE_RIGHT(Region(130, 22, 5, 5), brightLimit = 128),
 }
 
@@ -31,6 +33,7 @@ private fun Pattern.brighterThan(level: Int): Boolean = threshold(level / 255.0)
  * Buster glyph anchors a compact bright circular rim around a dark center. No image extracted
  * from the game is stored. A right-side HUD edge is distinguished from a partial ring
  * by probing beyond the rim and at two other, non-overlapping points on its circumference.
+ * A faint right fringe also requires dark samples above and below it and a darker exterior.
  *
  * CLEAR by itself does not prove the other Buster will change. The planner must corroborate it
  * with exactly one marked Buster belonging to the same servant before selecting either.
@@ -44,7 +47,7 @@ internal fun IFgoAutomataApi.aokoSwapMark(card: CommandCard.Face): AokoSwapMark 
         val anchor = roi.findBestMatch(buster, maxOf(0.88, prefs.platformPrefs.minSimilarity))
             ?: return@use AokoSwapMark.UNKNOWN
         val bounds = Region(0, 0, roi.width, roi.height)
-        fun tone(cell: MarkCell): Tone? {
+        fun tone(cell: MarkCell, darkLimit: Int = cell.darkLimit): Tone? {
             val area = cell.area + anchor.region.location
             if (area !in bounds) return null
             // INTER_AREA shrinking to one pixel gives the mean over the cell. Never store the frame.
@@ -52,7 +55,7 @@ internal fun IFgoAutomataApi.aokoSwapMark(card: CommandCard.Face): AokoSwapMark 
                 patch.resize(Size(1, 1)).use { mean ->
                     when {
                         mean.brighterThan(cell.brightLimit) -> Tone.BRIGHT
-                        mean.brighterThan(cell.darkLimit) -> Tone.MID
+                        mean.brighterThan(darkLimit) -> Tone.MID
                         else -> Tone.DARK
                     }
                 }
@@ -60,21 +63,30 @@ internal fun IFgoAutomataApi.aokoSwapMark(card: CommandCard.Face): AokoSwapMark 
         }
 
         if (tone(MarkCell.CENTER) != Tone.DARK) return@use AokoSwapMark.UNKNOWN
-        val rim = listOf(MarkCell.TOP, MarkCell.RIGHT, MarkCell.BOTTOM, MarkCell.LEFT).map(::tone)
+        val rim = listOf(MarkCell.TOP, MarkCell.RIGHT, MarkCell.BOTTOM, MarkCell.LEFT).map { tone(it) }
         // Four isolated bright points are not a ring; four dark points can hide an obscured one.
-        val arcs = listOf(MarkCell.UPPER_LEFT_ARC, MarkCell.LOWER_RIGHT_ARC).map(::tone)
+        val arcs = listOf(MarkCell.UPPER_LEFT_ARC, MarkCell.LOWER_RIGHT_ARC).map { tone(it) }
         when {
             rim.all { it == Tone.BRIGHT } && arcs.all { it == Tone.BRIGHT } -> AokoSwapMark.PRESENT
 
             rim.all { it == Tone.DARK } && arcs.all { it == Tone.DARK } -> AokoSwapMark.CLEAR
 
-            // If only the right rim is intermediate, it may lie on the edge of a bright
-            // background status icon. Require that the brightness continues *outside* the rim
-            // (outside >128, right <=108), and that both diagonal arc segments are dark.
-            // A clipped or mixed sample is not CLEAR.
-            rim == listOf(Tone.DARK, Tone.MID, Tone.DARK, Tone.DARK) &&
-                tone(MarkCell.OUTSIDE_RIGHT) == Tone.BRIGHT &&
-                arcs.all { it == Tone.DARK } -> AokoSwapMark.CLEAR
+            rim == listOf(Tone.DARK, Tone.MID, Tone.DARK, Tone.DARK) && arcs.all { it == Tone.DARK } -> {
+                // A bright HUD continues beyond the rim. On dark backgrounds resampling can
+                // move the right mean from 69 to 71. Allow only a narrow fringe, with no
+                // continuation along either adjacent arc and a much darker exterior.
+                val outside = tone(MarkCell.OUTSIDE_RIGHT, darkLimit = 50)
+                when {
+                    outside == Tone.BRIGHT -> AokoSwapMark.CLEAR
+
+                    outside == Tone.DARK &&
+                        tone(MarkCell.RIGHT, darkLimit = 74) == Tone.DARK &&
+                        tone(MarkCell.ABOVE_RIGHT) == Tone.DARK &&
+                        tone(MarkCell.BELOW_RIGHT) == Tone.DARK -> AokoSwapMark.CLEAR
+
+                    else -> AokoSwapMark.UNKNOWN
+                }
+            }
 
             else -> AokoSwapMark.UNKNOWN
         }

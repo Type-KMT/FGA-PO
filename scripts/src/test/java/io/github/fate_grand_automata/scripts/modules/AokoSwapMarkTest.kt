@@ -20,6 +20,8 @@ class AokoSwapMarkTest {
     private fun classify(
         profile: Map<Int, Int>,
         anchor: Region? = Region(54, 12, 89, 26),
+        card: CommandCard.Face = CommandCard.Face.E,
+        belowRight: Int = 44,
         server: GameServer = GameServer.Jp.Original,
     ): AokoSwapMark {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
@@ -31,14 +33,19 @@ class AokoSwapMarkTest {
         every { api.images[Images.Buster] } returns buster
         every { buster.width } returns 89
         every { buster.height } returns 26
-        every { api.locations.attack.typeRegion(CommandCard.Face.E) } returns source
+        every { api.locations.attack.typeRegion(card) } returns source
         every { with(api) { source.getPattern() } } returns roi
         every { roi.width } returns 256
         every { roi.height } returns 100
         every { roi.findBestMatch(buster, 0.88) } returns anchor?.let { Match(it, 0.96) }
         every { roi.crop(any()) } answers {
             val area = firstArg<Region>()
-            val level = profile.getValue(area.x - requireNotNull(anchor).x)
+            val offset = area.x - requireNotNull(anchor).x
+            val level = if (offset == 122 && area.y - anchor.y == 28) {
+                belowRight
+            } else {
+                profile.getValue(offset)
+            }
             val mean = mockk<Pattern>(relaxed = true)
             every { mean.threshold(any()) } answers {
                 val white = level > firstArg<Double>() * 255
@@ -46,13 +53,33 @@ class AokoSwapMarkTest {
             }
             mockk<Pattern>(relaxed = true).also { every { it.resize(Size(1, 1)) } returns mean }
         }
-        val result = api.aokoSwapMark(CommandCard.Face.E)
+        val result = api.aokoSwapMark(card)
         if (server is GameServer.Jp) verify(exactly = 1) { roi.close() }
         return result
     }
 
     private val ring = mapOf(112 to 155, 123 to 145, 103 to 140, 97 to 125, 110 to 24, 101 to 169, 121 to 181)
     private val plain = mapOf(112 to 67, 123 to 40, 103 to 40, 97 to 70, 110 to 30, 130 to 20, 101 to 30, 121 to 35)
+
+    @Test
+    fun fringeIncludesLimitsButRequiresTheEntireExterior() {
+        val edge = plain + mapOf(123 to 74, 122 to 70, 130 to 50)
+        assertEquals(AokoSwapMark.CLEAR, classify(edge, Region(121, 12, 89, 26), belowRight = 70))
+        assertEquals(AokoSwapMark.UNKNOWN, classify(edge, Region(122, 12, 89, 26), belowRight = 70))
+    }
+
+    @Test
+    fun resampledRightEdgeRequiresDarkNeighborsAndExterior() {
+        val fringe = plain + mapOf(123 to 71, 122 to 58, 130 to 38)
+        for (card in CommandCard.Face.list) {
+            assertEquals(AokoSwapMark.CLEAR, classify(fringe, card = card))
+            assertEquals(AokoSwapMark.PRESENT, classify(ring, card = card))
+        }
+        assertEquals(AokoSwapMark.UNKNOWN, classify(fringe, belowRight = 71))
+        for (fragment in listOf(122 to 71, 130 to 51, 123 to 75, 101 to 71, 121 to 71)) {
+            assertEquals(AokoSwapMark.UNKNOWN, classify(fringe + fragment))
+        }
+    }
 
     @Test
     fun anchoredRingAndClearAreSeparate() {
