@@ -17,9 +17,12 @@ import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.spyk
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Duration
 
 /** Script-component replay, not an Android/OpenCV test. Only screen observations and taps are simulated. */
@@ -134,7 +137,7 @@ class NpBattleReplayTest {
             tracker.beginTurn()
             tracker.prepareNpTransformation(usage(0))
             screen.faces = listOf("second", "base", "base", "third", "base")
-            card.clickCommandCards(card.readCommandCards(strictOwner = true), usage(0))
+            card.clickTransformingAttack(usage(0))
             screen.party[FieldSlot.A] = "super"
             screen.faces = listOf("second", "super", "super", "third", "super")
             tracker.resolvePendingNpTransformation()
@@ -167,13 +170,22 @@ class NpBattleReplayTest {
         val taps = mutableListOf<CommandCard>()
         every { caster.use(any<CommandCard.Face>()) } answers { taps += firstArg<CommandCard.Face>() }
         every { caster.use(any<CommandCard.NP>()) } answers { taps += firstArg<CommandCard.NP>() }
+        val screenParser = CardParser(screen, tracker)
+        var marked = 0
+        val parser = spyk(screenParser)
+        every { parser.parse(true, true, TeamSlot.A, false) } answers {
+            // Only the marker is supplied. All five face/color/owner measurements use this attempt's frame.
+            screenParser.parse(true, true, reportFailure = false).mapIndexed { i, c ->
+                c.copy(swapMarked = if (screen.colors[i] == Images.Buster) i == marked else null)
+            }
+        }
         val card = Card(
             screen,
             tracker,
             mockk(relaxed = true),
             SpamConfigPerTeamSlot(emptyList()),
             caster,
-            CardParser(screen, tracker),
+            parser,
             mockk(),
             mockk(),
         )
@@ -189,11 +201,8 @@ class NpBattleReplayTest {
             screen.colors = if (round == 0) listOf(b, q, a, a, b) else listOf(a, b, q, a, b)
             tracker.beginTurn()
             tracker.prepareNpTransformation(turn(0))
-            val firstHand = card.readCommandCards(strictOwner = true, strictColors = true).mapIndexed { i, c ->
-                // Only the observed marker is supplied; face colors, ownership, arming and taps use the real modules.
-                c.copy(swapMarked = if (screen.colors[i] == b) i == (if (round == 0) 0 else 4) else null)
-            }
-            card.clickCommandCards(firstHand, turn(0))
+            marked = if (round == 0) 0 else 4
+            card.clickTransformingAttack(turn(0))
             expected += CommandCard.NP.A
             expected += if (round == 0) listOf(face[1], face[4]) else listOf(face[2], face[1])
             assertEquals(expected, taps)
@@ -271,7 +280,63 @@ class NpBattleReplayTest {
         }
         tracker.resolvePendingNpTransformation()
         assertEquals(listOf(FieldSlot.A, FieldSlot.B, FieldSlot.C, FieldSlot.A), screen.infoOpened)
-        assertEquals(2, tracker.checkImages.getValue(TeamSlot.A).checkImage.size)
+        assertEquals(1, tracker.checkImages.getValue(TeamSlot.A).checkImage.size)
+        assertTrue(tracker.hasDeclaredNpForm(TeamSlot.A))
+        tracker.close()
+        assertFalse(tracker.hasDeclaredNpForm(TeamSlot.A))
+    }
+
+    @Test
+    fun aDeclaredFormLivesOutsideTheOrdinaryCacheAndCannotReturnAfterAnObservedDeath() {
+        val screen = Screen()
+        val tracker = ServantTracker(screen, mockk(relaxed = true), command)
+        tracker.beginTurn()
+        tracker.prepareNpTransformation(usage(0))
+        tracker.armNpTransformation(usage(0), setOf(CommandCard.NP.A))
+        screen.party[FieldSlot.A] = "super"
+        screen.faces = List(5) { "super" }
+        tracker.resolvePendingNpTransformation()
+        assertTrue(tracker.hasDeclaredNpForm(TeamSlot.A))
+        assertEquals(1, tracker.checkImages.getValue(TeamSlot.A).checkImage.size)
+        assertEquals(CommandCard.Face.list.toSet(), tracker.faceCardsGroupedByServant(true)[TeamSlot.A]?.toSet())
+
+        // Missing companion with the provisional target still positively visible is not death.
+        screen.party.remove(FieldSlot.B)
+        tracker.notePossibleNpDeparture()
+        assertTrue(tracker.hasDeclaredNpForm(TeamSlot.A))
+        screen.party[FieldSlot.B] = "second"
+        screen.party.remove(FieldSlot.A)
+        tracker.notePossibleNpDeparture()
+        assertFalse(tracker.hasDeclaredNpForm(TeamSlot.A))
+        screen.party[FieldSlot.A] = "super"
+        assertTrue(tracker.faceCardsGroupedByServant(true)[TeamSlot.A].isNullOrEmpty())
+        screen.faces = List(5) { "base" }
+        assertTrue(tracker.faceCardsGroupedByServant(false)[TeamSlot.A].isNullOrEmpty())
+        assertTrue(tracker.npCardsDetectedUsingServantFaces().isEmpty())
+        assertFailsWith<AutoBattle.BattleExitException> { tracker.beginTurn() }
+        assertEquals(1, tracker.checkImages.getValue(TeamSlot.A).checkImage.size)
+        assertEquals(listOf(FieldSlot.A, FieldSlot.B, FieldSlot.C, FieldSlot.A), screen.infoOpened)
+        tracker.close()
+    }
+
+    @Test
+    fun unobservedReplacementIsStillAnObservationNotAConfirmedOrdinaryIdentity() {
+        // No observed departure: these mock observations are deliberately indistinguishable
+        // from a true new form. The implementation contains the provisional entry, it does
+        // not claim to distinguish the replacement from a transformation.
+        val screen = Screen()
+        val tracker = ServantTracker(screen, mockk(relaxed = true), command)
+        tracker.beginTurn()
+        tracker.prepareNpTransformation(usage(0))
+        tracker.armNpTransformation(usage(0), setOf(CommandCard.NP.A))
+        screen.party[FieldSlot.A] = "unknown reserve"
+        tracker.resolvePendingNpTransformation()
+        assertTrue(tracker.hasDeclaredNpForm(TeamSlot.A))
+        assertEquals(1, tracker.checkImages.getValue(TeamSlot.A).checkImage.size)
+
+        tracker.nextRun()
+        assertFalse(tracker.hasDeclaredNpForm(TeamSlot.A))
+        assertTrue(tracker.checkImages.isEmpty())
         tracker.close()
     }
 }

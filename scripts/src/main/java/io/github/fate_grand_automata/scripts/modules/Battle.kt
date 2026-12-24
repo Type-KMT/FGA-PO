@@ -63,14 +63,18 @@ class Battle @Inject constructor(
         strictColors: Boolean = false,
         aokoQbOwner: TeamSlot? = null,
     ): List<ParsedCard> {
+        openAttack()
+        return card.readCommandCards(strictOwner, strictColors, aokoQbOwner)
+    }
+
+    private fun openAttack(): Boolean {
         locations.battle.attackClick.click()
 
         // Wait for Attack button to disappear
-        locations.battle.screenCheckRegion.waitVanish(images[Images.BattleScreen], 5.seconds)
+        val attackOpened = locations.battle.screenCheckRegion.waitVanish(images[Images.BattleScreen], 5.seconds)
 
         prefs.waitBeforeCards.wait()
-
-        return card.readCommandCards(strictOwner, strictColors, aokoQbOwner)
+        return attackOpened
     }
 
     fun performBattle() {
@@ -90,17 +94,16 @@ class Battle @Inject constructor(
         skillSpam.spamSkills()
         servantTracker.prepareNpTransformation(npUsage)
 
+        if (npUsage.npTransformOwner != null) {
+            // No automatic shuffle or another Attack can intervene after the recorded roster.
+            val attackOpened = openAttack()
+            card.clickTransformingAttack(npUsage, attackOpened)
+            0.5.seconds.wait()
+            return
+        }
+
         val cards = if (npUsage.strictCards != null) {
             clickAttack(strictOwner = npUsage.strictCards.owner != null, strictColors = true)
-        } else if (npUsage.npTransformOwner != null) {
-            // No automatic shuffle may intervene between the recorded roster and the declared NP.
-            clickAttack(
-                strictOwner = true,
-                strictColors = npUsage.aokoNpQb,
-                aokoQbOwner = npUsage.npTransformOwner.takeIf {
-                    npUsage.aokoNpQb
-                },
-            )
         } else {
             val ownerCheck = npUsage.servantColors != null
             clickAttack(strictOwner = ownerCheck).takeUnless { shouldShuffle(it, npUsage) }

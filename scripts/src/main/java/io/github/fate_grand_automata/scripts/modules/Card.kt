@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.scripts.modules
 
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
+import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.enums.BraveChainEnum
@@ -18,6 +19,7 @@ import io.github.fate_grand_automata.scripts.modules.attack.AttackPriorityHandle
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 @ScriptScope
 class Card @Inject constructor(
@@ -105,9 +107,75 @@ class Card @Inject constructor(
         ).map { it.card }
     }
 
+    private data class TransformingAttack(val hand: List<CommandCard.Face>, val nps: Set<CommandCard.NP>)
+
+    /**
+     * Plan and arm the declared NP against one complete command-screen observation.
+     * Transient recognition failures retry only the snapshot, never Attack/skill/NP/face taps.
+     */
+    fun clickTransformingAttack(npUsage: NPUsage, attackOpened: Boolean = true) {
+        val owner = requireNotNull(npUsage.npTransformOwner)
+        val np = npUsage.nps.single()
+        if (prefs.useRootForScreenshots || prefs.useShizuku) {
+            throw AutoBattle.BattleExitException(AutoBattle.ExitReason.StrictCardRequiresAccessibility)
+        }
+        var reason: AutoBattle.ExitReason = AutoBattle.ExitReason.NpTransformationUnverified("^${owner.position}:HAND")
+        for (attempt in 1..3) {
+            if (attempt > 1) 100.milliseconds.wait()
+            val plan = useSameSnapIn {
+                val cards = parser.parse(
+                    strictOwner = true,
+                    strictColors = npUsage.aokoNpQb,
+                    aokoQbOwner = owner.takeIf { npUsage.aokoNpQb },
+                    reportFailure = false,
+                )
+                val picked = if (npUsage.aokoNpQb) {
+                    AokoNpFollowUp.resolve(cards, owner, np.toFieldSlot())
+                } else {
+                    pickCards(cards, npUsage).take(2)
+                }
+                if (picked == null || picked.size != 2 || picked.toSet().size != 2 ||
+                    picked.any { chosen ->
+                        cards.none { it.card == chosen && !it.isStunned && it.type != CardTypeEnum.Unknown }
+                    }
+                ) {
+                    reason = when {
+                        !attackOpened || images[Images.BattleScreen] in locations.battle.screenCheckRegion ->
+                            AutoBattle.ExitReason.NpTransformationUnverified("^${owner.position}:ATTACK_SCREEN")
+
+                        npUsage.aokoNpQb -> AutoBattle.ExitReason.AokoNpFollowUpUnverified
+                        else -> AutoBattle.ExitReason.NpTransformationUnverified("^${owner.position}:HAND")
+                    }
+                    null
+                } else {
+                    // !qb owns all three selected taps and ignores automatic NP spam. Plain ^ retains its
+                    // prior check: any competing NP violates the single-armed-transformation contract.
+                    val nps = if (npUsage.aokoNpQb) npUsage.nps else npUsage.nps + spamNps
+                    reason = AutoBattle.ExitReason.NpTransformationUnverified("^${owner.position}:NP_FACE")
+                    TransformingAttack(picked, nps).takeIf {
+                        servantTracker.tryArmNpOnCurrentFrame(npUsage, nps)
+                    }
+                }
+            }
+            if (plan != null) {
+                // A positive complete hand and NP are stronger than a generic HUD marker.
+                // A failed wait alone does not disprove them; the no-plan branch diagnoses it.
+                try {
+                    tapPlan(plan.hand, npUsage.cardsBeforeNP) { plan.nps }
+                } catch (failure: Throwable) {
+                    servantTracker.abandonNpTransformation()
+                    throw failure
+                }
+                return
+            }
+        }
+        throw AutoBattle.BattleExitException(reason)
+    }
+
     fun clickCommandCards(cards: List<ParsedCard>, npUsage: NPUsage) {
+        require(npUsage.npTransformOwner == null) // Use clickTransformingAttack for coherent NP evidence.
         // Resolve all three choices before the first tap. Bypass normal priority, rearranging and NP spam.
-        if ((npUsage.strictCards != null || npUsage.servantColors != null || npUsage.npTransformOwner != null) &&
+        if ((npUsage.strictCards != null || npUsage.servantColors != null) &&
             (prefs.useRootForScreenshots || prefs.useShizuku)
         ) {
             throw AutoBattle.BattleExitException(AutoBattle.ExitReason.StrictCardRequiresAccessibility)
@@ -121,38 +189,19 @@ class Card @Inject constructor(
             return
         }
 
-        val owner = npUsage.npTransformOwner
-        val pickedCards = if (npUsage.aokoNpQb) {
-            AokoNpFollowUp.resolve(cards, requireNotNull(owner), npUsage.nps.single().toFieldSlot())
-                ?: throw AutoBattle.BattleExitException(AutoBattle.ExitReason.AokoNpFollowUpUnverified)
-        } else {
-            pickCards(cards, npUsage).take(if (owner == null) 3 else 2)
-        }
-        val verifiedNps = owner?.let {
-            // An explicit sequence owns all three taps; automatic NPs must not displace it.
-            val nps = if (npUsage.aokoNpQb) npUsage.nps else npUsage.nps + spamNps
-            if (pickedCards.size != 2 || pickedCards.toSet().size != 2 ||
-                pickedCards.any { chosen ->
-                    cards.none { it.card == chosen && !it.isStunned && it.type != CardTypeEnum.Unknown }
-                }
-            ) {
-                throw AutoBattle.BattleExitException(
-                    AutoBattle.ExitReason.NpTransformationUnverified("^${it.position}"),
-                )
-            }
-            servantTracker.armNpTransformation(npUsage, nps)
-            nps
-        }
+        val pickedCards = pickCards(cards, npUsage).take(3)
+        tapPlan(pickedCards, npUsage.cardsBeforeNP) { npUsage.nps + spamNps }
+    }
 
-        if (npUsage.cardsBeforeNP > 0) {
+    private fun tapPlan(pickedCards: List<CommandCard.Face>, cardsBeforeNP: Int, pendingNps: () -> Set<CommandCard.NP>) {
+        if (cardsBeforeNP > 0) {
             pickedCards
-                .take(npUsage.cardsBeforeNP)
+                .take(cardsBeforeNP)
                 .also { messages.log(ScriptLog.ClickingCards(it)) }
                 .forEach { caster.use(it) }
         }
 
-        val nps = verifiedNps ?: (npUsage.nps + spamNps)
-
+        val nps = pendingNps()
         if (nps.isNotEmpty()) {
             nps
                 .also { messages.log(ScriptLog.ClickingNPs(it)) }
@@ -160,7 +209,7 @@ class Card @Inject constructor(
         }
 
         pickedCards
-            .drop(npUsage.cardsBeforeNP)
+            .drop(cardsBeforeNP)
             .also { messages.log(ScriptLog.ClickingCards(it)) }
             .forEach { caster.use(it) }
     }
