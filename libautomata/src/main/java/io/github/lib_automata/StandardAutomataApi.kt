@@ -39,6 +39,10 @@ class StandardAutomataApi @Inject constructor(
 
     override fun Region.findAll(pattern: Pattern, similarity: Double?) = imageMatcher.findAll(this, pattern, similarity)
 
+    override fun Region.matchesTone(white: Boolean) = screenshotManager.getScreenshot()
+        .crop(transform.toImage(this))
+        .use { if (white) it.isWhite() else it.isBlack() }
+
     override fun Region.isWhite() = imageMatcher.isWhite(this)
 
     override fun Region.isBlack() = imageMatcher.isBlack(this)

@@ -140,7 +140,8 @@ class AccessibilityGestures @Inject constructor(
             GestureDescription.StrokeDescription(
                 Path().moveTo(location),
                 0,
-                gesturePrefs.clickDuration.inWholeMilliseconds,
+                // Limit this isolated stroke to the default hold even with long normal clicks.
+                gesturePrefs.clickDuration.inWholeMilliseconds.coerceAtMost(50L),
             ),
         )
     }

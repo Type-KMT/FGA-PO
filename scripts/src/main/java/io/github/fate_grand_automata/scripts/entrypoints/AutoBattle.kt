@@ -94,15 +94,16 @@ class AutoBattle @Inject constructor(
     // for tracking whether the story skip button could be visible in the current screen
     private var storySkipPossible = true
 
-    private val skip by lazy {
+    private val betterFgo by lazy { prefs.gameServer.betterFgo }
+    internal val skip by lazy {
         AnimationSkip(
-            enabled = prefs.gameServer.betterFgo && !prefs.useShizuku,
+            enabled = betterFgo && !prefs.useShizuku,
             pause = { it.wait(applyMultiplier = false) },
             tap = { clicker.tap(locations.battle.battleSafeMiddleOfScreenClick) },
         )
     }
 
-    private fun leaveBattle() {
+    internal fun leaveBattle() {
         skip.leaveBattle()
         servantTracker.abandonNpTransformation()
     }
@@ -226,21 +227,41 @@ class AutoBattle @Inject constructor(
                 { locations.battle.battleSafeMiddleOfScreenClick.click() },
         )
 
-        while (true) {
-            servantTracker.checkNpTransformationTimeout()
-            val (actor, fade) = useSameSnapIn {
-                val action = screens.entries.firstOrNull { it.key() }?.value
-                action to if (action == null && skip.scanning) detectFade() else null
-            }
+        while (true) runCycle(screens)
+    }
 
-            if (actor != null) {
-                skip.interrupt()
-                actor()
-            } else if (skip.poll(fade, { servantTracker.awaitingNp }, { useSameSnapIn { detectFade() } })) {
-                continue
+    internal fun runCycle(screens: Map<() -> Boolean, () -> Unit>) {
+        servantTracker.checkNpTransformationTimeout()
+        var fade: Fade? = null
+        val actor = useSameSnapIn {
+            val action = screens.entries.firstOrNull { it.key() }?.value
+            when {
+                action != null -> action
+
+                servantTracker.awaitingNp -> null
+
+                !skip.enabled && betterFgo && skip.inBattle && locations.npStartedRegion.isWhite() ->
+                    ::skipLegacyNp
+
+                else -> {
+                    if (skip.scanning) fade = detectFade()
+                    null
+                }
             }
-            0.5.seconds.wait()
         }
+        if (actor != null) {
+            skip.interrupt()
+            actor()
+        } else if (skip.poll(fade, { servantTracker.awaitingNp }, { useSameSnapIn { detectFade() } })) {
+            return
+        }
+        0.5.seconds.wait()
+    }
+
+    // Retain the upstream gesture path for BetterFGO users without single-stroke support.
+    private fun skipLegacyNp() {
+        0.6.seconds.wait()
+        locations.battle.battleSafeMiddleOfScreenClick.click(10)
     }
 
     /**
@@ -471,7 +492,15 @@ class AutoBattle @Inject constructor(
         locations.menuStorySkipYesClick.click()
     }
 
-    private fun detectFade() = skip.detect(locations.fadeSamples, { it.isBlack() }, { it.isWhite() })
+    private fun detectFade(): Fade? {
+        val fade = skip.detect(
+            locations.fadeSamples,
+            { it.matchesTone(white = false) },
+            { it.matchesTone(white = true) },
+        )
+        if (fade == Fade.BLACK && !locations.loadingIndicatorRegion.matchesTone(white = false)) return null
+        return fade
+    }
 
     private fun isBetweenWaves() = skip.inBattle && locations.npStartedRegion.isBlack()
 
@@ -482,7 +511,7 @@ class AutoBattle @Inject constructor(
      * 1. The configured party is selected if it is set in the selected AutoSkill config
      * 2. The story is skipped if [IPreferences.storySkip] is activated
      */
-    private fun startQuest() {
+    internal fun startQuest() {
         partySelection.selectParty()
 
         locations.menuStartQuestClick.click()

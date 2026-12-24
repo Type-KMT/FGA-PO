@@ -13,11 +13,13 @@ internal class AnimationSkip(
     var inBattle = false
         private set
     private var starting = false
+    private var suspendedForNp = false
     private var consumed: Fade? = null
     val scanning get() = enabled && (starting || inBattle)
 
     fun interrupt() {
         starting = false
+        suspendedForNp = false
         consumed = null
     }
 
@@ -50,8 +52,12 @@ internal class AnimationSkip(
     fun poll(fade: Fade?, awaitingNp: () -> Boolean, refresh: () -> Fade?): Boolean {
         if (!scanning) return false
         if (awaitingNp()) {
-            consumed = fade
+            suspendedForNp = true
             return false
+        }
+        if (suspendedForNp) {
+            if (fade != null) return false
+            suspendedForNp = false
         }
         if (fade == null) {
             consumed = null
@@ -61,16 +67,24 @@ internal class AnimationSkip(
         if (fade == consumed || (starting && fade != Fade.BLACK)) return false
         consumed = fade
 
-        // Use the upstream NP lead time. These are conservative heuristics, not game guarantees.
-        pause(if (fade == Fade.WHITE) 600.milliseconds else 120.milliseconds)
-        if (refresh() != fade || awaitingNp()) return false
+        fun stillVisible(): Boolean {
+            if (awaitingNp()) return false
+            val observed = refresh()
+            if (awaitingNp()) return false
+            if (observed != fade) consumed = null
+            return observed == fade
+        }
+
+        // Target the flash itself, never an unidentified screen after it.
+        pause(if (fade == Fade.WHITE) 50.milliseconds else 120.milliseconds)
+        if (!stillVisible()) return false
         // Spend the single start attempt even if dispatch fails or the screen changes mid-pair.
         val wasStarting = starting
         try {
             if (tap()) {
                 // First stroke has completed. Leave more than one 30 fps frame before the next.
                 pause(60.milliseconds)
-                if (refresh() == fade && !awaitingNp()) tap()
+                if (stillVisible()) tap()
             }
         } finally {
             if (wasStarting) starting = false

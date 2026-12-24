@@ -61,7 +61,7 @@ class AnimationSkipTest {
         assertTrue(frame(null))
         frame(Fade.WHITE)
         assertFalse(frame(Fade.WHITE))
-        assertEquals(listOf(120L, 0L, 60L, 0L, 150L, 600L, 0L, 60L, 0L), events)
+        assertEquals(listOf(120L, 0L, 60L, 0L, 150L, 50L, 0L, 60L, 0L), events)
     }
 
     @Test
@@ -77,7 +77,7 @@ class AnimationSkipTest {
         assertTrue(events.isEmpty())
         skip.enterBattle()
         frame(Fade.WHITE)
-        assertEquals(listOf(600L, 0L, 60L, 0L), events)
+        assertEquals(listOf(50L, 0L, 60L, 0L), events)
     }
 
     @Test
@@ -99,7 +99,7 @@ class AnimationSkipTest {
         frame(Fade.WHITE) { null }
         var first = true
         frame(Fade.BLACK) { if (first) Fade.BLACK.also { first = false } else null }
-        assertEquals(listOf(600L, 120L, 0L, 60L), events)
+        assertEquals(listOf(50L, 120L, 0L, 60L), events)
     }
 
     @Test
@@ -112,6 +112,22 @@ class AnimationSkipTest {
             pending = events.last() == 60L
             Fade.WHITE
         }
-        assertEquals(listOf(120L, 0L, 600L, 0L, 60L), events)
+        assertEquals(listOf(120L, 0L, 50L, 0L, 60L), events)
+    }
+
+    @Test
+    fun interruptedFlashRearmsEvenWithoutAnIdleCycle() {
+        skip.enterBattle()
+        frame(Fade.WHITE) { null }
+        frame(Fade.WHITE)
+        assertEquals(listOf(50L, 50L, 0L, 60L, 0L), events)
+    }
+
+    @Test
+    fun interruptedSecondStrokeRearmsSameColour() {
+        skip.enterBattle()
+        frame(Fade.BLACK) { if (events.last() == 60L) null else Fade.BLACK }
+        frame(Fade.BLACK)
+        assertEquals(listOf(120L, 0L, 60L, 120L, 0L, 60L, 0L), events)
     }
 }
