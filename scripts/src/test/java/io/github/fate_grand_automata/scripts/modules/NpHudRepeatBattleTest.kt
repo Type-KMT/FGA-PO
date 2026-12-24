@@ -6,10 +6,12 @@ import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
+import io.github.fate_grand_automata.scripts.models.CardPriorityPerWave
 import io.github.fate_grand_automata.scripts.models.CommandCard
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.OrderChangeMember
 import io.github.fate_grand_automata.scripts.models.ParsedCard
+import io.github.fate_grand_automata.scripts.models.ServantPriorityPerWave
 import io.github.fate_grand_automata.scripts.models.ServantTarget
 import io.github.fate_grand_automata.scripts.models.Skill
 import io.github.fate_grand_automata.scripts.models.SpamConfigPerTeamSlot
@@ -336,6 +338,10 @@ class NpHudRepeatBattleTest {
         val state = BattleState()
         private val config = mockk<IBattleConfig>(relaxed = true).apply {
             every { spam } returns emptyList()
+            every { useServantPriority } returns emptyList()
+            every { useChainPriority } returns emptyList()
+            every { rearrangeCards } returns emptyList()
+            every { braveChains } returns emptyList()
         }
         private val route = AutoSkillCommand.parse(command)
         val tracker = ServantTracker(screen, config, route)
@@ -400,7 +406,10 @@ class NpHudRepeatBattleTest {
             SpamConfigPerTeamSlot(emptyList()),
             caster,
             parser,
-            mockk(),
+            FaceCardPriority(
+                CardPriorityPerWave.of("Q, A, B, WQ, WA, WB, RQ, RA, RB"),
+                ServantPriorityPerWave.default,
+            ),
             config,
         )
         val battle = Battle(
@@ -631,7 +640,8 @@ class NpHudRepeatBattleTest {
         val replay = Replay("a14^1")
         replay.screen.startRun(Fault.NP_DELAY)
         replay.battle.performBattle()
-        assertEquals(listOf("skill:a", "target:1", "attack", "np", "face:1", "face:2"), replay.screen.taps)
+        // The configured ordinary Q > A > B priority now selects Q5 and A1 from the second hand.
+        assertEquals(listOf("skill:a", "target:1", "attack", "np", "face:5", "face:1"), replay.screen.taps)
         assertEquals(2, replay.screen.handsRead.distinct().size)
         assertEquals(replay.screen.handsRead.toSet(), replay.screen.npFrames)
         assertTrue(replay.tracker.awaitingNp)
