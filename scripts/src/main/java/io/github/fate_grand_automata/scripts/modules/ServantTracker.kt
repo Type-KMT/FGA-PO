@@ -96,11 +96,10 @@ class ServantTracker @Inject constructor(
 
     private val declaredNpForms = mutableMapOf<TeamSlot, DeclaredNpForm>()
 
-    private fun declaredForm(owner: TeamSlot): DeclaredNpForm? =
-        declaredNpForms[owner]?.takeIf { form ->
-            form.ticket.roster == deployed && deployed[form.ticket.slot] == owner &&
-                owner !in strictUnverifiedTeamSlots
-        }
+    private fun declaredForm(owner: TeamSlot): DeclaredNpForm? = declaredNpForms[owner]?.takeIf { form ->
+        form.ticket.roster == deployed && deployed[form.ticket.slot] == owner &&
+            owner !in strictUnverifiedTeamSlots
+    }
 
     internal fun hasDeclaredNpForm(owner: TeamSlot): Boolean = declaredForm(owner) != null
 

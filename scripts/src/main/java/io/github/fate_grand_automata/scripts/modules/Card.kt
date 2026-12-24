@@ -144,6 +144,7 @@ class Card @Inject constructor(
                             AutoBattle.ExitReason.NpTransformationUnverified("^${owner.position}:ATTACK_SCREEN")
 
                         npUsage.aokoNpQb -> AutoBattle.ExitReason.AokoNpFollowUpUnverified
+
                         else -> AutoBattle.ExitReason.NpTransformationUnverified("^${owner.position}:HAND")
                     }
                     null
@@ -193,7 +194,11 @@ class Card @Inject constructor(
         tapPlan(pickedCards, npUsage.cardsBeforeNP) { npUsage.nps + spamNps }
     }
 
-    private fun tapPlan(pickedCards: List<CommandCard.Face>, cardsBeforeNP: Int, pendingNps: () -> Set<CommandCard.NP>) {
+    private fun tapPlan(
+        pickedCards: List<CommandCard.Face>,
+        cardsBeforeNP: Int,
+        pendingNps: () -> Set<CommandCard.NP>,
+    ) {
         if (cardsBeforeNP > 0) {
             pickedCards
                 .take(cardsBeforeNP)

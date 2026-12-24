@@ -344,8 +344,12 @@ class NpHudRepeatBattleTest {
             assertEquals(afterTransformation, screen.transformed)
             screen.recordHand()
             val special = screen.fault in setOf(
-                Fault.HAND_DELAY, Fault.HAND_ALTERNATES, Fault.NP_DELAY,
-                Fault.NP_ALTERNATES, Fault.WRONG_NP, Fault.MARK_DELAY,
+                Fault.HAND_DELAY,
+                Fault.HAND_ALTERNATES,
+                Fault.NP_DELAY,
+                Fault.NP_ALTERNATES,
+                Fault.WRONG_NP,
+                Fault.MARK_DELAY,
             )
             val colors = when {
                 afterTransformation -> "QAAAB"
@@ -380,10 +384,14 @@ class NpHudRepeatBattleTest {
             }
         }
 
-        private val parser = if (realParser) CardParser(screen, tracker) else mockk<CardParser>().apply {
-            every { parse(true, true, TeamSlot.A, false) } answers { hand(false) }
-            every { parse(true, true, null, true) } answers { hand(screen.transformed) }
-            every { parse(true, false, null, false) } answers { hand(screen.transformed) }
+        private val parser = if (realParser) {
+            CardParser(screen, tracker)
+        } else {
+            mockk<CardParser>().apply {
+                every { parse(true, true, TeamSlot.A, false) } answers { hand(false) }
+                every { parse(true, true, null, true) } answers { hand(screen.transformed) }
+                every { parse(true, false, null, false) } answers { hand(screen.transformed) }
+            }
         }
         private val card = Card(
             screen,
