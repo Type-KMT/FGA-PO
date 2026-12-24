@@ -5,11 +5,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 internal enum class Fade { BLACK, WHITE }
 
-internal class AnimationSkip(
-    val enabled: Boolean,
-    private val pause: (Duration) -> Unit,
-    private val tap: () -> Boolean,
-) {
+internal class AnimationSkip(val enabled: Boolean, private val pause: (Duration) -> Unit) {
     var inBattle = false
         private set
     private var starting = false
@@ -58,7 +54,7 @@ internal class AnimationSkip(
     }
 
     // True means this cycle already waited. Otherwise resume the normal battle loop cadence.
-    fun poll(fade: Fade?, awaitingNp: () -> Boolean, refresh: () -> Fade?): Boolean {
+    fun poll(fade: Fade?, awaitingNp: () -> Boolean, refresh: () -> Fade?, tap: () -> Boolean): Boolean {
         if (!scanning) return false
         if (awaitingNp()) {
             suspendedForNp = true

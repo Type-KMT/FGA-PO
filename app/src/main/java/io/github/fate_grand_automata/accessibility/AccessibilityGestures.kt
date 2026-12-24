@@ -12,6 +12,7 @@ import io.github.lib_automata.Location
 import io.github.lib_automata.SingleStroke
 import io.github.lib_automata.Waiter
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -141,7 +142,7 @@ class AccessibilityGestures @Inject constructor(
         }
     }
 
-    override fun tap(location: Location): Boolean = runBlocking {
+    override fun tap(location: Location, maySend: () -> Boolean): Boolean = runBlocking {
         performGesture(
             GestureDescription.StrokeDescription(
                 Path().moveTo(location),
@@ -149,6 +150,7 @@ class AccessibilityGestures @Inject constructor(
                 // Limit this isolated stroke to the default hold even with long normal clicks.
                 gesturePrefs.clickDuration.inWholeMilliseconds.coerceAtMost(50L),
             ),
+            maySend,
         )
     }
 
@@ -170,36 +172,50 @@ class AccessibilityGestures @Inject constructor(
         wait(gesturePrefs.clickWaitTime)
     }
 
-    private suspend fun performGesture(stroke: GestureDescription.StrokeDescription): Boolean {
+    private suspend fun performGesture(
+        stroke: GestureDescription.StrokeDescription,
+        maySend: () -> Boolean = { true },
+    ): Boolean {
         val session = binding ?: return false
         val description = GestureDescription.Builder().addStroke(stroke).build()
         // Accepted strokes can lose their callback when the service goes away. The deadline
         // includes the configured start delay and hold; timeout is not permission to retry.
-        return awaitGestureResult(stroke.startTime + stroke.duration + 2_000L, {
-            TapperService.binding === session
-        }) { finish ->
-            // Lifecycle changes and the final session check must not race a dispatch.
-            // Only the send is on Main; the script thread still awaits the result.
-            withContext(Dispatchers.Main.immediate) {
-                if (TapperService.binding !== session) return@withContext false
-                session.service.dispatchGesture(
-                    description,
-                    object : AccessibilityService.GestureResultCallback() {
-                        override fun onCompleted(gestureDescription: GestureDescription?) {
-                            finish(true)
-                        }
+        return awaitBoundGestureResult(
+            timeoutMillis = stroke.startTime + stroke.duration + 2_000L,
+            dispatcher = Dispatchers.Main.immediate,
+            sameSession = { TapperService.binding === session },
+            maySend = maySend,
+        ) { finish ->
+            session.service.dispatchGesture(
+                description,
+                object : AccessibilityService.GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        finish(true)
+                    }
 
-                        override fun onCancelled(gestureDescription: GestureDescription?) {
-                            finish(false)
-                        }
-                    },
-                    null,
-                )
-            }
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        finish(false)
+                    }
+                },
+                null,
+            )
         }
     }
 
     override fun close() {}
+}
+
+/** Only submission runs on the service thread; the script thread still awaits the callback. */
+internal suspend fun awaitBoundGestureResult(
+    timeoutMillis: Long,
+    dispatcher: CoroutineDispatcher,
+    sameSession: () -> Boolean,
+    maySend: () -> Boolean = { true },
+    send: ((Boolean) -> Unit) -> Boolean,
+): Boolean = awaitGestureResult(timeoutMillis, sameSession) { finish ->
+    // Revalidate after the Main queue and immediately before the OS submission.
+    // Once accepted, a physical stroke cannot be retracted by a later pause.
+    withContext(dispatcher) { sameSession() && maySend() && send(finish) }
 }
 
 /** A rejected dispatch, a cancellation and a missing callback are all unconfirmed input. */

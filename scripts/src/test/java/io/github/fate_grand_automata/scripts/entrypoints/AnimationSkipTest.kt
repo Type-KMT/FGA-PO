@@ -10,12 +10,13 @@ class AnimationSkipTest {
     private val events = mutableListOf<Long>()
     private var pending = false
     private var accepted = true
-    private fun controller(enabled: Boolean = true) = AnimationSkip(enabled, { events += it.inWholeMilliseconds }, {
+    private fun controller(enabled: Boolean = true) = AnimationSkip(enabled) { events += it.inWholeMilliseconds }
+    private val tap = {
         events += 0L
         accepted
-    })
+    }
     private val skip = controller()
-    private fun frame(fade: Fade?, refresh: () -> Fade? = { fade }) = skip.poll(fade, { pending }, refresh)
+    private fun frame(fade: Fade?, refresh: () -> Fade? = { fade }) = skip.poll(fade, { pending }, refresh, tap)
 
     @Test
     fun normalServerKeepsDefaultCadence() {
@@ -24,7 +25,7 @@ class AnimationSkipTest {
         regular.enterBattle()
         assertTrue(regular.inBattle)
         assertFalse(regular.scanning)
-        for (fade in Fade.entries) assertFalse(regular.poll(fade, { false }, { fade }))
+        for (fade in Fade.entries) assertFalse(regular.poll(fade, { false }, { fade }, tap))
         assertTrue(events.isEmpty())
     }
 

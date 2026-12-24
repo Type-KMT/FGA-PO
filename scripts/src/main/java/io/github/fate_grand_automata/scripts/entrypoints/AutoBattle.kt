@@ -99,7 +99,6 @@ class AutoBattle @Inject constructor(
         AnimationSkip(
             enabled = betterFgo && !prefs.useShizuku && !prefs.useRootForScreenshots,
             pause = { it.wait(applyMultiplier = false) },
-            tap = { clicker.tap(locations.battle.battleSafeMiddleOfScreenClick) },
         )
     }
 
@@ -276,7 +275,8 @@ class AutoBattle @Inject constructor(
                     if (screens.keys.any { it() }) null else detectFade()
                 }
             }
-            if (skip.poll(fade, blocked, refresh)) return
+            val tap = { clicker.tap(locations.battle.battleSafeMiddleOfScreenClick, epoch) }
+            if (skip.poll(fade, blocked, refresh, tap)) return
         }
         0.5.seconds.wait()
     }

@@ -86,6 +86,13 @@ class NpHudRepeatBattleTest {
         private var frame = 0
         var cardFrame = 0
             private set
+
+        // Command-card evidence and the idle HUD are independent after an Attack wait times out.
+        var idleSnapshotsAfterTimeout = Int.MAX_VALUE
+        var secondAttackHand: String? = null
+        private var attackTimedOut = false
+        val snapshotsAfterTimeout = mutableListOf<Int>()
+        val rawClicksAfterTimeout = mutableListOf<Int>()
         val handsRead = mutableListOf<Int>()
         val npFrames = linkedSetOf<Int>()
         val markerFrames = mutableListOf<Int>()
@@ -166,7 +173,13 @@ class NpHudRepeatBattleTest {
                     every { asset.height } returns 26
                 }
             }
-            idle = region { if (duringCards) "" else Images.BattleScreen.name }
+            idle = region {
+                if (duringCards || (attackTimedOut && snapshotsAfterTimeout.size > idleSnapshotsAfterTimeout)) {
+                    ""
+                } else {
+                    Images.BattleScreen.name
+                }
+            }
             every { locations.battle.screenCheckRegion } returns idle
             val stage = region { "wave$wave" }
             every { locations.battle.master.stageCountRegion } returns stage
@@ -233,7 +246,11 @@ class NpHudRepeatBattleTest {
             every { locations.attack.clickLocation(CommandCard.NP.A) } returns np
             for (face in CommandCard.Face.list) {
                 val label = region {
-                    val colors = if (transformed) "ABAAQ" else "BBAAQ"
+                    val colors = when {
+                        transformed -> "ABAAQ"
+                        attackTimedOut && snapshotsAfterTimeout.size == 2 -> secondAttackHand ?: "BBAAQ"
+                        else -> "BBAAQ"
+                    }
                     when (colors[face.index - 1]) {
                         'B' -> Images.Buster.name
                         'Q' -> Images.Quick.name
@@ -255,6 +272,7 @@ class NpHudRepeatBattleTest {
             if (frozen) return block()
             frame++
             if (duringCards) cardFrame++
+            if (attackTimedOut) snapshotsAfterTimeout += frame
             frozen = true
             return try {
                 block()
@@ -264,7 +282,10 @@ class NpHudRepeatBattleTest {
         }
 
         override fun Duration.wait(applyMultiplier: Boolean) = Unit
-        override fun Location.click(times: Int) = repeat(times) { clicks[this]?.invoke() }
+        override fun Location.click(times: Int) = repeat(times) {
+            if (attackTimedOut) rawClicksAfterTimeout += frame
+            clicks[this]?.invoke()
+        }
         private fun markerRoi(face: CommandCard.Face): Pattern {
             assertTrue(frozen)
             markerFrames += frame
@@ -302,8 +323,11 @@ class NpHudRepeatBattleTest {
             return image(value).also { capturedPatterns += value to it }
         }
 
-        override fun Region.waitVanish(image: Pattern, timeout: Duration, similarity: Double?): Boolean =
-            fault != Fault.ATTACK_NOT_OPEN || "attack" !in taps
+        override fun Region.waitVanish(image: Pattern, timeout: Duration, similarity: Double?): Boolean {
+            val failed = fault == Fault.ATTACK_NOT_OPEN && "attack" in taps
+            if (failed && this == idle) attackTimedOut = true
+            return !failed
+        }
 
         override fun Region.contains(image: Pattern): Boolean =
             names[image]?.let { it == reads[this]?.invoke() } == true
@@ -325,6 +349,9 @@ class NpHudRepeatBattleTest {
             if (names[this] != null && names[this] == names[pattern]) Match(Region(0, 0, 1, 1), 1.0) else null
 
         fun startRun(mode: Fault) {
+            attackTimedOut = false
+            snapshotsAfterTimeout.clear()
+            rawClicksAfterTimeout.clear()
             fault = mode
             transformed = false
             wave = 1
@@ -791,6 +818,58 @@ class NpHudRepeatBattleTest {
             assertEquals(3, replay.screen.handsRead.distinct().size)
             assertTrue(replay.screen.npFrames.isEmpty())
             assertTrue(!replay.tracker.awaitingNp)
+        }
+    }
+
+    private fun checkContradictoryAttack(command: String) {
+        val replay = Replay(command, realParser = true)
+        val screen = replay.screen
+        screen.startRun(Fault.ATTACK_NOT_OPEN)
+        val error = assertFailsWith<AutoBattle.BattleExitException> { replay.battle.performBattle() }
+        val reason = assertIs<AutoBattle.ExitReason.NpTransformationUnverified>(error.reason)
+        assertEquals("^1:ATTACK_SCREEN", reason.expected)
+        assertEquals(3, screen.snapshotsAfterTimeout.distinct().size)
+        assertEquals(listOf("skill:a", "target:1", "attack"), screen.taps)
+        assertTrue(screen.rawClicksAfterTimeout.isEmpty()) // Includes the unlabelled NP warning-close tap.
+        assertTrue(!replay.tracker.awaitingNp)
+        assertEquals(0, replay.state.turn)
+    }
+
+    @Test
+    fun explicitQbRejectsCompleteHandWhileBattleMenuPersists() = checkContradictoryAttack("a14^1!qb")
+
+    @Test
+    fun plainTransformRejectsCompleteHandWhileBattleMenuPersists() = checkContradictoryAttack("a14^1")
+
+    private fun checkRecoveredAttack(command: String, secondFace: String) {
+        val replay = Replay(command, realParser = true)
+        val screen = replay.screen
+        screen.startRun(Fault.ATTACK_NOT_OPEN)
+        screen.idleSnapshotsAfterTimeout = 1
+        // Q moves from face 5 to face 4 in the new snapshot; reusing the old plan is invalid.
+        screen.secondAttackHand = "BBAQA"
+        replay.battle.performBattle()
+        assertEquals(2, screen.snapshotsAfterTimeout.distinct().size)
+        val healthy = screen.snapshotsAfterTimeout.last()
+        assertEquals(setOf(healthy), screen.npFrames)
+        assertEquals(List(4) { healthy }, screen.rawClicksAfterTimeout) // NP, warning-close, two face cards.
+        assertEquals(listOf("skill:a", "target:1", "attack", "np", "face:4", secondFace), screen.taps)
+        assertTrue(replay.tracker.awaitingNp)
+    }
+
+    @Test
+    fun explicitQbResumesOnceFromFreshHandAfterBattleMenuClears() = checkRecoveredAttack("a14^1!qb", "face:2")
+
+    @Test
+    fun plainTransformResumesOnceFromFreshHandAfterBattleMenuClears() = checkRecoveredAttack("a14^1", "face:3")
+
+    @Test
+    fun healthyAttackKeepsRealParserCardOrderForBothTransformCommands() {
+        for ((command, secondFace) in listOf("a14^1!qb" to "face:2", "a14^1" to "face:3")) {
+            val replay = Replay(command, realParser = true)
+            replay.battle.performBattle()
+            assertEquals(listOf("skill:a", "target:1", "attack", "np", "face:5", secondFace), replay.screen.taps)
+            assertTrue(replay.tracker.awaitingNp)
         }
     }
 
