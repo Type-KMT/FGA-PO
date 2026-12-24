@@ -47,6 +47,9 @@ interface AutomataApi {
 
     fun Region.isBlack(): Boolean
 
+    /** Sample without drawing a debug outline into the next screenshot. */
+    fun Region.matchesTone(white: Boolean): Boolean
+
     /**
      * Reads the text in this region with OCR, after turning it into black text on white.
      *

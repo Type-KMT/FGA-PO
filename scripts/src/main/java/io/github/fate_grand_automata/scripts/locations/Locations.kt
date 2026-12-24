@@ -129,6 +129,16 @@ class Locations @Inject constructor(
 
     val npStartedRegion = Region(-400, 500, 800, 400).xFromCenter()
 
+    // Keep the overlay corners, loading mascot and wide-screen sidebars outside the samples.
+    val fadeSamples = listOf(
+        npStartedRegion,
+        Region(-860, 240, 240, 160).xFromCenter(),
+        Region(620, 240, 240, 160).xFromCenter(),
+    )
+
+    // Reject dark loading screens with a visible mascot, status text or spinner.
+    val loadingIndicatorRegion = Region(-780, 1080, 760, 340).xFromRight()
+
     val rankUpRegion = Region(270, 730, 220, 340).xFromCenter()
 
     val middleOfScreenClick = Location(0, 720).xFromCenter()
