@@ -97,7 +97,7 @@ class AutoBattle @Inject constructor(
     private val betterFgo by lazy { prefs.gameServer.betterFgo }
     internal val skip by lazy {
         AnimationSkip(
-            enabled = betterFgo && !prefs.useShizuku,
+            enabled = betterFgo && !prefs.useShizuku && !prefs.useRootForScreenshots,
             pause = { it.wait(applyMultiplier = false) },
             tap = { clicker.tap(locations.battle.battleSafeMiddleOfScreenClick) },
         )
@@ -190,11 +190,12 @@ class AutoBattle @Inject constructor(
     private fun loop(): Nothing {
         // a map of validators and associated actions
         // if the validator function evaluates to true, the associated action function is called
+        val deathScreen = ::isDeathAnimation
+        val idleScreen = battle::isIdle
         val screens: Map<() -> Boolean, () -> Unit> = mapOf(
             { connectionRetry.needsToRetry() } to { connectionRetry.retry() },
-            { battle.isIdle() } to {
+            idleScreen to {
                 storySkipPossible = false
-                skip.enterBattle()
                 battle.performBattle()
             },
             { isInMenu() } to { menu() },
@@ -214,54 +215,70 @@ class AutoBattle @Inject constructor(
             { isFriendRequestScreen() } to { skipFriendRequestScreen() },
             { isBond10CEReward() } to { bond10CEReward() },
             { isCeRewardDetails() } to { ceRewardDetails() },
-            {
-                isDeathAnimation().also { death ->
-                    // Inspect the same cached frame as the validator, before a reserve can enter.
-                    if (death && servantTracker.awaitingNp) servantTracker.notePossibleNpDeparture()
-                }
-            } to {
+            deathScreen to {
                 if (!servantTracker.awaitingNp) locations.battle.battleSafeMiddleOfScreenClick.click()
             },
             { isRankUp() } to { locations.middleOfScreenClick.click() },
-            { !servantTracker.awaitingNp && !skip.enabled && isBetweenWaves() } to
-                { locations.battle.battleSafeMiddleOfScreenClick.click() },
+            ::shouldSkipBetweenWaves to { locations.battle.battleSafeMiddleOfScreenClick.click() },
         )
 
-        while (true) runCycle(screens)
-    }
-
-    internal fun runCycle(screens: Map<() -> Boolean, () -> Unit>) {
-        servantTracker.checkNpTransformationTimeout()
-        var fade: Fade? = null
-        val actor = useSameSnapIn {
-            val action = screens.entries.firstOrNull { it.key() }?.value
-            when {
-                action != null -> action
-
-                servantTracker.awaitingNp -> null
-
-                !skip.enabled && betterFgo && skip.inBattle && locations.npStartedRegion.isWhite() ->
-                    ::skipLegacyNp
-
-                else -> {
-                    if (skip.scanning) fade = detectFade()
-                    null
+        while (true) {
+            runCycle(screens) { matched, confirmedTurn ->
+                if (matched === idleScreen) skip.enterBattle(confirmedTurn)
+                if (matched === deathScreen &&
+                    servantTracker.needsNpDepartureCheck
+                ) {
+                    servantTracker.notePossibleNpDeparture()
                 }
             }
         }
+    }
+
+    internal fun runCycle(
+        screens: Map<() -> Boolean, () -> Unit>,
+        onMatched: (() -> Boolean, Boolean) -> Unit = { _, _ -> },
+    ) {
+        val epoch = exitManager.pauseEpoch
+        servantTracker.checkNpTransformationTimeout()
+        var fade: Fade? = null
+        var fresh = false
+        fun inspect(): (() -> Unit)? {
+            val matched = screens.entries.firstOrNull { it.key() }
+            if (matched != null) {
+                val confirmed = !skip.enabled ||
+                    (fresh && exitManager.pauseEpoch == epoch && exitManager.mayTapNow)
+                onMatched(matched.key, confirmed)
+                return matched.value
+            }
+            if (fresh && !servantTracker.awaitingNp && skip.scanning) fade = detectFade()
+            return null
+        }
+
+        // A confirmed battle turn may reset the optional stroke budget. Preserve the normal
+        // actor path even when a fresh frame is unavailable, but do not rearm on that evidence.
+        val freshActor = if (skip.enabled) {
+            useFreshSnapIn {
+                fresh = true
+                inspect()
+            }
+        } else {
+            null
+        }
+        val actor = if (fresh) freshActor else useSameSnapIn { inspect() }
         if (actor != null) {
             skip.interrupt()
             actor()
-        } else if (skip.poll(fade, { servantTracker.awaitingNp }, { useSameSnapIn { detectFade() } })) {
-            return
+        } else {
+            val blocked = { servantTracker.awaitingNp || exitManager.pauseEpoch != epoch || !exitManager.mayTapNow }
+            val refresh = {
+                useFreshSnapIn {
+                    // Inspect only; the normal loop owns actions and NP tracking on a known screen.
+                    if (screens.keys.any { it() }) null else detectFade()
+                }
+            }
+            if (skip.poll(fade, blocked, refresh)) return
         }
         0.5.seconds.wait()
-    }
-
-    // Retain the upstream gesture path for BetterFGO users without single-stroke support.
-    private fun skipLegacyNp() {
-        0.6.seconds.wait()
-        locations.battle.battleSafeMiddleOfScreenClick.click(10)
     }
 
     /**
@@ -498,11 +515,20 @@ class AutoBattle @Inject constructor(
             { it.matchesTone(white = false) },
             { it.matchesTone(white = true) },
         )
-        if (fade == Fade.BLACK && !locations.loadingIndicatorRegion.matchesTone(white = false)) return null
+        if (fade == Fade.BLACK) {
+            // A black loading screen (even one with no indicator) is indistinguishable by
+            // darkness alone. Only act if the battle menu remains visible on the same frame.
+            if (!locations.loadingIndicatorRegion.matchesTone(white = false)) return null
+            val menu = locations.battle.master.battleMenuRegion
+            if (menu.matchesTone(white = false) || images[Images.BattleMenu] !in menu) return null
+        }
         return fade
     }
 
-    private fun isBetweenWaves() = skip.inBattle && locations.npStartedRegion.isBlack()
+    // Preserve ordinary FGA's between-wave input without reviving an unverified BetterFGO
+    // path for screenshot sources that cannot provide fresh frames or optional strokes.
+    internal fun shouldSkipBetweenWaves() =
+        !betterFgo && !servantTracker.awaitingNp && skip.inBattle && locations.npStartedRegion.isBlack()
 
     private fun isRankUp() = images[Images.RankUp] in locations.rankUpRegion
 

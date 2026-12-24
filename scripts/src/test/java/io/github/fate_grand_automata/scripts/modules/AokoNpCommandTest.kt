@@ -23,19 +23,25 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 class AokoNpCommandTest {
     private val tracker = mockk<ServantTracker>(relaxed = true)
     private val caster = mockk<Caster>(relaxed = true)
+    private val parser = mockk<CardParser>()
+    private val api = object : IFgoAutomataApi by mockk<IFgoAutomataApi>(relaxed = true) {
+        override fun <T> useSameSnapIn(block: () -> T): T = block()
+        override fun Duration.wait(applyMultiplier: Boolean) = Unit
+    }
     private val card = Card(
-        api = mockk<IFgoAutomataApi>(relaxed = true),
+        api = api,
         servantTracker = tracker,
         state = mockk(),
         spamConfig = SpamConfigPerTeamSlot(
             listOf(ServantSpamConfig(), ServantSpamConfig(np = NpSpamConfig(spam = SpamEnum.Spam))),
         ),
         caster = caster,
-        parser = mockk(),
+        parser = parser,
         priority = mockk(),
         battleConfig = mockk(),
     )
@@ -53,8 +59,10 @@ class AokoNpCommandTest {
         every { tracker.deployed } returns mapOf(FieldSlot.A to TeamSlot.A, FieldSlot.B to TeamSlot.B)
         every { caster.canSpam(SpamEnum.Spam) } returns true
         val usage = usage("a14^1!qb")
-        card.clickCommandCards(hand, usage)
-        verify { tracker.armNpTransformation(usage, setOf(CommandCard.NP.A)) }
+        every { parser.parse(true, true, TeamSlot.A, false) } returns hand
+        every { tracker.tryArmNpOnCurrentFrame(usage, setOf(CommandCard.NP.A)) } returns true
+        card.clickTransformingAttack(usage)
+        verify(exactly = 1) { tracker.tryArmNpOnCurrentFrame(usage, setOf(CommandCard.NP.A)) }
         verifySequence {
             caster.use(CommandCard.NP.A)
             caster.use(CommandCard.Face.B)
@@ -66,10 +74,12 @@ class AokoNpCommandTest {
     fun uncertainMarkerFailsBeforeAnNpOrFaceIsTapped() {
         val usage = usage("4^1!qb")
         val badHand = hand.map { it.copy(swapMarked = false) }
+        every { parser.parse(true, true, TeamSlot.A, false) } returns badHand
         assertIs<AutoBattle.ExitReason.AokoNpFollowUpUnverified>(
-            assertFailsWith<AutoBattle.BattleExitException> { card.clickCommandCards(badHand, usage) }.reason,
+            assertFailsWith<AutoBattle.BattleExitException> { card.clickTransformingAttack(usage) }.reason,
         )
-        verify(exactly = 0) { tracker.armNpTransformation(any(), any()) }
+        verify(exactly = 3) { parser.parse(true, true, TeamSlot.A, false) }
+        verify(exactly = 0) { tracker.tryArmNpOnCurrentFrame(any(), any()) }
         verify(exactly = 0) { caster.use(any<CommandCard.NP>()) }
         verify(exactly = 0) { caster.use(any<CommandCard.Face>()) }
     }

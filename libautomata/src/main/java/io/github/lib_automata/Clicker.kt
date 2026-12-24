@@ -18,7 +18,8 @@ class RealClicker @Inject constructor(
     private val transform: Transformer,
 ) : Clicker {
     override fun tap(location: Location): Boolean {
-        exitManager.checkExitRequested()
+        // Optional strokes target a transient animation. Never wait across pause/resume.
+        if (!exitManager.mayTapNow) return false
         return (gestureService as? SingleStroke)?.tap(transform.toScreen(location)) ?: false
     }
 

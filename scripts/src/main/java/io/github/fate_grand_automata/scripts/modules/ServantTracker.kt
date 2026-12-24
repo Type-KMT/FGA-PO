@@ -76,6 +76,64 @@ class ServantTracker @Inject constructor(
 
     private val npRefreshedForms = mutableSetOf<TeamSlot>()
 
+    /**
+     * An explicitly declared NP and stable changed HUD can support same-run continuation,
+     * but cannot prove that an unseen substitute is the same person. Keep that observation
+     * out of the ordinary identity cache and tie it to the exact recorded roster/field slot.
+     * Any observed departure or lineup change invalidates it; never transfer it to a reserve.
+     */
+    private data class DeclaredNpForm(
+        val ticket: NpTransformationTicket,
+        val portrait: Pattern,
+        val face: Pattern,
+        var unresolvedGap: Boolean = false,
+    ) : AutoCloseable {
+        override fun close() {
+            portrait.close()
+            face.close()
+        }
+    }
+
+    private val declaredNpForms = mutableMapOf<TeamSlot, DeclaredNpForm>()
+
+    private fun declaredForm(owner: TeamSlot): DeclaredNpForm? = declaredNpForms[owner]?.takeIf { form ->
+        form.ticket.roster == deployed && deployed[form.ticket.slot] == owner &&
+            owner !in strictUnverifiedTeamSlots
+    }
+
+    internal fun hasDeclaredNpForm(owner: TeamSlot): Boolean = declaredForm(owner) != null
+
+    private fun revokeDeclaredForms() {
+        declaredNpForms.forEach { (owner, form) ->
+            strictUnverifiedTeamSlots += owner
+            transformedNpCardTypes.remove(owner)
+            changedNpCardTypes.remove(owner)
+            npCardTypesToReadAgain.remove(owner)
+            form.close()
+        }
+        declaredNpForms.clear()
+    }
+
+    private fun portraitsFor(owner: TeamSlot): List<Pattern> =
+        checkImages[owner]?.checkImage.orEmpty() + listOfNotNull(declaredForm(owner)?.portrait)
+
+    private fun facesFor(owner: TeamSlot): List<Pattern> =
+        faceCardImages[owner].orEmpty() + listOfNotNull(declaredForm(owner)?.face)
+
+    private fun currentFaces(owner: TeamSlot): List<Pattern> {
+        val faces = facesFor(owner)
+        return if (owner in npRefreshedForms) {
+            listOfNotNull(faces.getOrNull(if (owner in transformedServants) 1 else 0))
+        } else {
+            faces
+        }
+    }
+
+    private fun matchingPortraits(region: Region, minimum: Double): Set<TeamSlot> =
+        checkImages.keys.filterTo(mutableSetOf()) { owner ->
+            portraitsFor(owner).any { region.exists(it, similarity = minimum) }
+        }
+
     fun nextRun() {
         npRefreshedForms.clear()
         // A prior run's INFO face or learned alternate is not current identity evidence.
@@ -210,6 +268,7 @@ class ServantTracker @Inject constructor(
      * Drops the cached face card and NP types of [teamSlot], so that the next [initFaceCard] captures them again.
      */
     private fun forgetFaceCard(teamSlot: TeamSlot) {
+        if (teamSlot in declaredNpForms) revokeDeclaredForms()
         npRefreshedForms -= teamSlot
         faceCardImages.remove(teamSlot)?.forEach { it.close() }
         npCardTypes.remove(teamSlot)
@@ -230,20 +289,26 @@ class ServantTracker @Inject constructor(
             return null
         }
 
-        val (image, npImage) = readDetailsDialog(slot) {
-            locations.battle.servantDetailsFaceCardRegion.getPattern("Face $teamSlot") to
-                locations.battle.servantNpCardTypeRegion.getPattern("NP type $teamSlot")
+        var face: Pattern? = null
+        var npImage: Pattern? = null
+        var published = false
+        try {
+            readDetailsDialog(slot) {
+                face = locations.battle.servantDetailsFaceCardRegion.getPattern("Face $teamSlot")
+                npImage = locations.battle.servantNpCardTypeRegion.getPattern("NP type $teamSlot")
+            }
+
+            val npCardType = detectNpCardType(teamSlot, requireNotNull(npImage))
+            faceCardImages.getOrPut(teamSlot) { mutableListOf() }.add(requireNotNull(face))
+            published = true
+
+            // Give the battle screen time to settle after the dialog closes.
+            250.milliseconds.wait()
+            return npCardType
+        } finally {
+            npImage?.close()
+            if (!published) face?.close()
         }
-
-        faceCardImages.getOrPut(teamSlot) { mutableListOf() }
-            .add(image)
-
-        val npCardType = npImage.use { detectNpCardType(teamSlot, it) }
-
-        // Give the battle screen time to settle after the dialog closes.
-        250.milliseconds.wait()
-
-        return npCardType
     }
 
     /**
@@ -399,8 +464,9 @@ class ServantTracker @Inject constructor(
      */
     private fun checkDeclaredSlot(slot: FieldSlot) {
         val owner = deployed[slot] ?: return
-        val known = checkImages[owner]?.checkImage
+        val known = portraitsFor(owner).takeIf { it.isNotEmpty() }
         val activeTarget = owner in declaredOwners
+        if (activeTarget && owner in strictUnverifiedTeamSlots) lineupFailure(slot)
         var replacement: TeamSlot? = null
         var sawReplacement = false
         val seen = observeFrames {
@@ -412,9 +478,12 @@ class ServantTracker @Inject constructor(
             }
             val region = locations.battle.servantChangeCheckRegion(slot)
             val minimum = maxOf(0.8, prefs.platformPrefs.minSimilarity)
-            val matches = checkImages.filterValues { data ->
-                data.checkImage.any { region.exists(it, similarity = minimum) }
-            }.keys
+            val matches = matchingPortraits(region, minimum)
+            val provisional = declaredForm(owner)
+            if (provisional?.unresolvedGap == true) {
+                if (matches != setOf(owner)) lineupFailure(slot)
+                provisional.unresolvedGap = false
+            }
             val different = matches.filter { it != owner }
             if (different.isNotEmpty()) {
                 // A previously observed reserve at the head of the upstream queue can positively
@@ -449,6 +518,8 @@ class ServantTracker @Inject constructor(
             return
         }
         if (seen != owner) {
+            // The old provisional forms cannot survive a new lineup even when this reserve is known.
+            if (declaredNpForms.isNotEmpty()) lineupFailure(slot)
             servantQueue.removeAt(0)
             _deployed[slot] = seen
             strictUnverifiedTeamSlots += owner
@@ -458,11 +529,14 @@ class ServantTracker @Inject constructor(
         }
     }
 
-    private fun lineupFailure(slot: FieldSlot): Nothing = throw AutoBattle.BattleExitException(
-        AutoBattle.ExitReason.NpTransformationUnverified(
-            declaredOwners.joinToString("/") { "^${it.position}" } + ":ROSTER[P${slot.position}]",
-        ),
-    )
+    private fun lineupFailure(slot: FieldSlot): Nothing {
+        revokeDeclaredForms()
+        throw AutoBattle.BattleExitException(
+            AutoBattle.ExitReason.NpTransformationUnverified(
+                declaredOwners.joinToString("/") { "^${it.position}" } + ":ROSTER[P${slot.position}]",
+            ),
+        )
+    }
 
     /** Only observations may be retried. Request a snapshot each time; never replay an actor/turn/command. */
     private fun <T : Any> observeFrames(read: () -> T?): T? {
@@ -539,15 +613,19 @@ class ServantTracker @Inject constructor(
             .forEach { refreshNpCardType(it) }
     }
 
-    private fun npTransformFailure(owner: TeamSlot, stage: NpCheckStage): Nothing =
+    private fun npTransformFailure(owner: TeamSlot, stage: NpCheckStage): Nothing {
+        revokeDeclaredForms()
         throw AutoBattle.BattleExitException(
             AutoBattle.ExitReason.NpTransformationUnverified("^${owner.position}:${stage.name}"),
         )
+    }
 
     val awaitingNp: Boolean get() = pendingNpTransformation?.armedAt != null
+    val needsNpDepartureCheck: Boolean get() = awaitingNp || declaredNpForms.isNotEmpty()
 
     fun abandonNpTransformation() {
         pendingNpTransformation = null
+        revokeDeclaredForms()
     }
 
     /** Limit this opt-in wait even if an NP tap never initiated the turn. Never fill with a third face card. */
@@ -567,7 +645,7 @@ class ServantTracker @Inject constructor(
     }.associateWith { slot ->
         val region = locations.battle.servantChangeCheckRegion(slot)
         val minimum = maxOf(0.8, prefs.platformPrefs.minSimilarity)
-        checkImages.filterValues { data -> data.checkImage.any { region.exists(it, similarity = minimum) } }.keys
+        matchingPortraits(region, minimum)
     }
 
     /** Ordinary battle screen, after skills/order changes and before pressing Attack. */
@@ -575,7 +653,7 @@ class ServantTracker @Inject constructor(
         val owner = npUsage.npTransformOwner ?: return
         if (pendingNpTransformation != null || prefs.useRootForScreenshots || prefs.useShizuku ||
             prefs.skipServantFaceCardCheck || owner in strictUnverifiedTeamSlots ||
-            faceCardImages[owner].isNullOrEmpty()
+            currentFaces(owner).isEmpty()
         ) {
             npTransformFailure(owner, NpCheckStage.ROSTER)
         }
@@ -583,7 +661,7 @@ class ServantTracker @Inject constructor(
         val ticket =
             NpTransformationTicket.fromRoster(slot, owner, deployed) ?: npTransformFailure(owner, NpCheckStage.ROSTER)
         // Never exclude a missing contender to make the NP/face winner appear unique.
-        if (deployed != ticket.roster || deployed.values.any { faceCardImages[it].isNullOrEmpty() }) {
+        if (deployed != ticket.roster || deployed.values.any { currentFaces(it).isEmpty() }) {
             npTransformFailure(owner, NpCheckStage.ROSTER)
         }
         observeNp(owner, NpCheckStage.BEFORE_ATTACK) {
@@ -598,6 +676,14 @@ class ServantTracker @Inject constructor(
     /** Confirm the expected NP portrait on the command screen before selecting any face cards or NPs. */
     fun armNpTransformation(npUsage: NPUsage, actualNps: Set<CommandCard.NP>) {
         val owner = npUsage.npTransformOwner ?: return
+        if (!useSameSnapIn { tryArmNpOnCurrentFrame(npUsage, actualNps) }) {
+            npTransformFailure(owner, NpCheckStage.NP_FACE)
+        }
+    }
+
+    /** Caller owns the same snapshot as the accepted hand. Only an optical miss is retryable. */
+    internal fun tryArmNpOnCurrentFrame(npUsage: NPUsage, actualNps: Set<CommandCard.NP>): Boolean {
+        val owner = requireNotNull(npUsage.npTransformOwner)
         val pending = pendingNpTransformation ?: npTransformFailure(owner, NpCheckStage.NP_FACE)
         val np = npUsage.nps.single()
         if (pending.armedAt != null || pending.ticket.owner != owner || pending.ticket.slot != np.toFieldSlot() ||
@@ -605,16 +691,16 @@ class ServantTracker @Inject constructor(
         ) {
             npTransformFailure(owner, NpCheckStage.NP_FACE)
         }
-        val winner = useSameSnapIn {
-            val scores = faceCardImages.filterKeys { it in deployed.values }.mapValues { (_, patterns) ->
-                patterns.maxOfOrNull { pattern ->
-                    locations.attack.servantNPMatchRegion(np).find(pattern, 0.5)?.score ?: 0.0
-                } ?: 0.0
-            }
-            strictOwnerFromScores(scores, maxOf(0.8, prefs.npCardDetectionSimilarity))
+        val scores = deployed.values.associateWith { servant ->
+            currentFaces(servant).maxOfOrNull { pattern ->
+                locations.attack.servantNPMatchRegion(np).find(pattern, 0.5)?.score ?: 0.0
+            } ?: 0.0
         }
+        val winner = strictOwnerFromScores(scores, maxOf(0.8, prefs.npCardDetectionSimilarity))
+        if (winner == null) return false
         if (winner != owner) npTransformFailure(owner, NpCheckStage.NP_FACE)
         pending.armedAt = TimeSource.Monotonic.markNow()
+        return true
     }
 
     /** A gap beside a named ally needs a continuity check. A new, unknown face is not
@@ -635,12 +721,45 @@ class ServantTracker @Inject constructor(
         }
     }
 
+    /** A reduced count of visible HUDs is only a cue to observe, not a death determination. */
+    private fun observeDeclaredDeparture(field: NpField): Boolean {
+        for ((owner, form) in declaredNpForms) {
+            val ticket = form.ticket
+            if (ticket.roster != deployed || ticket.contradicts(field)) return true
+            val target = field[ticket.slot]
+            if (target == null) {
+                // All HUDs may be invisible during a transition. Require a visible known ally
+                // beside the missing target, not merely an animation or another hidden ally.
+                if (field.any { (pos, matches) -> pos != ticket.slot && matches == setOf(ticket.roster[pos]) }) {
+                    if (form.unresolvedGap) return true
+                    form.unresolvedGap = true
+                }
+            } else if (form.unresolvedGap) {
+                if (target != setOf(owner)) return true
+                form.unresolvedGap = false
+            }
+        }
+        return false
+    }
+
     fun notePossibleNpDeparture() {
-        val pending = pendingNpTransformation ?: return
-        observeDeparture(pending, readNpField())
-        if (pending.unresolvedGap && !pending.sawDeparture) {
+        val pending = pendingNpTransformation
+        fun observe(field: NpField) {
+            if (observeDeclaredDeparture(field)) {
+                revokeDeclaredForms()
+                // No resolving a now-invalid provisional owner's pending transformation.
+                if (pending != null) pending.sawDeparture = true
+            }
+            if (pending != null) observeDeparture(pending, field)
+        }
+        // Use the caller's accepted observation first. Only an unresolved target gap warrants
+        // one additional snapshot; losing every HUD or an ally alone does not prove retirement.
+        observe(readNpField())
+        if ((pending?.unresolvedGap == true && !pending.sawDeparture) ||
+            declaredNpForms.values.any { it.unresolvedGap }
+        ) {
             250.milliseconds.wait()
-            observeDeparture(pending, useSameSnapIn { readNpField() })
+            useSameSnapIn { observe(readNpField()) }
         }
     }
 
@@ -655,7 +774,8 @@ class ServantTracker @Inject constructor(
         ) {
             npTransformFailure(owner, NpCheckStage.DEPARTURE)
         }
-        val portraits = checkImages[owner]?.checkImage ?: npTransformFailure(owner, NpCheckStage.ROSTER)
+        val portraits = portraitsFor(owner)
+        if (portraits.isEmpty()) npTransformFailure(owner, NpCheckStage.ROSTER)
         val oldForm = if (owner in transformedServants) 1 else 0
         val newForm = 1 - oldForm
         val region = locations.battle.servantChangeCheckRegion(slot)
@@ -684,27 +804,29 @@ class ServantTracker @Inject constructor(
         try {
             if (portraits.getOrNull(newForm) == null) {
                 // Open INFO once. Keep captures local until a positive NP type and the same HUD return.
-                val (face, npImage) = readDetailsDialog(slot) {
-                    useSameSnapIn {
-                        locations.battle.servantDetailsFaceCardRegion.getPattern("Face $owner") to
-                            locations.battle.servantNpCardTypeRegion.getPattern("NP type $owner")
-                    }
-                }
+                var capturedFace: Pattern? = null
+                var capturedNp: Pattern? = null
                 try {
-                    val type =
-                        npImage.use { detectNpCardType(owner, it) } ?: npTransformFailure(owner, NpCheckStage.INFO)
+                    readDetailsDialog(slot) {
+                        useSameSnapIn {
+                            capturedFace = locations.battle.servantDetailsFaceCardRegion.getPattern("Face $owner")
+                            capturedNp = locations.battle.servantNpCardTypeRegion.getPattern("NP type $owner")
+                        }
+                    }
+                    val type = detectNpCardType(owner, requireNotNull(capturedNp))
+                        ?: npTransformFailure(owner, NpCheckStage.INFO)
                     250.milliseconds.wait()
                     observeNp(owner, NpCheckStage.INFO) {
                         Unit.takeIf { validScreen() && region.exists(portrait, similarity = minimum) }
                     }
-                    portraits.add(portrait)
-                    faceCardImages.getValue(owner).add(face)
+                    declaredNpForms[owner] = DeclaredNpForm(ticket, portrait, requireNotNull(capturedFace))
                     transformedNpCardTypes[owner] = type
                     published = true
                 } finally {
-                    if (!published) face.close()
+                    capturedNp?.close()
+                    if (!published) capturedFace?.close()
                 }
-            } else if (faceCardImages[owner].orEmpty().size <= newForm ||
+            } else if (facesFor(owner).size <= newForm ||
                 (if (newForm == 1) transformedNpCardTypes else npCardTypes)[owner] == null
             ) {
                 npTransformFailure(owner, NpCheckStage.INFO)
@@ -753,12 +875,14 @@ class ServantTracker @Inject constructor(
     }
 
     fun orderChanged(starting: OrderChangeMember.Starting, sub: OrderChangeMember.Sub) {
+        val hadProvisionalForm = declaredNpForms.isNotEmpty()
         abandonNpTransformation()
         val startingSlot = when (starting) {
             OrderChangeMember.Starting.A -> FieldSlot.A
             OrderChangeMember.Starting.B -> FieldSlot.B
             OrderChangeMember.Starting.C -> FieldSlot.C
         }
+        if (hadProvisionalForm) lineupFailure(startingSlot)
         val subIndex = sub.autoSkillCode - OrderChangeMember.Sub.A.autoSkillCode
 
         if (declaredOwners.isNotEmpty() && (subIndex !in servantQueue.indices || deployed[startingSlot] == null)) {
@@ -823,7 +947,12 @@ class ServantTracker @Inject constructor(
     }
 
     fun faceCardsGroupedByServant(strictOwner: Boolean = false): Map<TeamSlot, Collection<CommandCard.Face>> {
-        if (strictOwner) return strictFaceCardsGroupedByServant()
+        // Provisional faces may not escape via the ordinary best-of-weak-matches or support-label path.
+        if (strictOwner || declaredNpForms.isNotEmpty() ||
+            npRefreshedForms.any { it in strictUnverifiedTeamSlots }
+        ) {
+            return strictFaceCardsGroupedByServant()
+        }
 
         if (prefs.skipServantFaceCardCheck) {
             return emptyMap()
@@ -883,35 +1012,38 @@ class ServantTracker @Inject constructor(
     private fun strictFaceCardsGroupedByServant(): Map<TeamSlot, Collection<CommandCard.Face>> {
         if (prefs.skipServantFaceCardCheck || TeamSlot.Unknown in deployed.values) return emptyMap()
         val candidates = deployed.values.toSet()
-        if (candidates.size != deployed.size || candidates.any { faceCardImages[it].isNullOrEmpty() }) return emptyMap()
+        if (candidates.size != deployed.size || candidates.any { currentFaces(it).isEmpty() }) return emptyMap()
         val minimum = maxOf(0.8, prefs.platformPrefs.minSimilarity)
         return CommandCard.Face.list.mapNotNull { card ->
             // Match the support portrait as well; a support label alone is not ownership evidence.
             val scores = candidates.associateWith { servant ->
-                val faces = faceCardImages.getValue(servant)
-                val eligible = if (servant in npRefreshedForms) {
-                    listOfNotNull(faces.getOrNull(if (servant in transformedServants) 1 else 0))
-                } else {
-                    faces
-                }
-                eligible.maxOfOrNull { image ->
+                currentFaces(servant).maxOfOrNull { image ->
                     locations.attack.servantMatchRegion(card).find(image, 0.5)?.score ?: 0.0
                 } ?: 0.0
             }
-            val winner = strictOwnerFromScores(scores, minimum) ?: return@mapNotNull null
+            val winner = strictOwnerFromScores(scores, minimum)
+            if (winner == null && declaredNpForms.keys.any { (scores[it] ?: 0.0) >= minimum }) {
+                // A positive provisional match with no unique winner is ambiguity, not a transient absent face.
+                val provisional = declaredNpForms.values.first()
+                lineupFailure(provisional.ticket.slot)
+            }
+            if (winner == null) return@mapNotNull null
             if (winner in strictUnverifiedTeamSlots) return@mapNotNull null
             winner to card
         }.groupBy({ it.first }, { it.second })
     }
 
     fun npCardsDetectedUsingServantFaces(): Set<CommandCard.NP> {
-        if (prefs.skipServantFaceCardCheck) {
+        if (prefs.skipServantFaceCardCheck || npRefreshedForms.any { it in strictUnverifiedTeamSlots }) {
             return emptySet()
         }
 
         val npCards = CommandCard.NP.list.toSet()
-        val deployedServants = faceCardImages
-            .filterKeys { it in deployed.values }
+        val deployedServants = if (declaredNpForms.isEmpty()) {
+            faceCardImages.filterKeys { it in deployed.values }
+        } else {
+            deployed.values.associateWith(::currentFaces).filterValues { it.isNotEmpty() }
+        }
 
         val scores = npCards
             .map { npCard ->
@@ -945,6 +1077,22 @@ class ServantTracker @Inject constructor(
      */
     fun servantTransformed(fieldSlot: FieldSlot) {
         val teamSlot = _deployed[fieldSlot] ?: return
+        val provisional = declaredForm(teamSlot)
+        if (provisional != null) {
+            // A known positive old or provisional form may be selected, but do not turn the
+            // provisional face into an unrestricted normal registration via the skill path.
+            val region = locations.battle.servantChangeCheckRegion(fieldSlot)
+            val minimum = maxOf(0.8, prefs.platformPrefs.minSimilarity)
+            useSameSnapIn {
+                if (matchingPortraits(region, minimum) != setOf(teamSlot)) lineupFailure(fieldSlot)
+                val original = checkImages[teamSlot]?.checkImage?.firstOrNull() ?: lineupFailure(fieldSlot)
+                val base = region.exists(original, similarity = minimum)
+                val alternate = region.exists(provisional.portrait, similarity = minimum)
+                if (base == alternate) lineupFailure(fieldSlot)
+                if (alternate) transformedServants += teamSlot else transformedServants -= teamSlot
+            }
+            return
+        }
         val checkImage = checkImages[teamSlot]?.checkImage ?: return
         val portraitRegion = locations.battle.servantChangeCheckRegion(fieldSlot)
 

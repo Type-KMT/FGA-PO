@@ -89,12 +89,12 @@ class StrictCardClickTest {
         val marked = NPUsage(setOf(CommandCard.NP.A), 0, npTransformOwner = TeamSlot.A)
         every { prefs.useRootForScreenshots } returns true
         assertIs<AutoBattle.ExitReason.StrictCardRequiresAccessibility>(
-            assertFailsWith<AutoBattle.BattleExitException> { card.clickCommandCards(hand, marked) }.reason,
+            assertFailsWith<AutoBattle.BattleExitException> { card.clickTransformingAttack(marked) }.reason,
         )
         every { prefs.useRootForScreenshots } returns false
         every { prefs.useShizuku } returns true
         assertIs<AutoBattle.ExitReason.StrictCardRequiresAccessibility>(
-            assertFailsWith<AutoBattle.BattleExitException> { card.clickCommandCards(hand, marked) }.reason,
+            assertFailsWith<AutoBattle.BattleExitException> { card.clickTransformingAttack(marked) }.reason,
         )
         verify(exactly = 0) { caster.use(any<CommandCard.Face>()) }
         verify(exactly = 0) { caster.use(any<CommandCard.NP>()) }

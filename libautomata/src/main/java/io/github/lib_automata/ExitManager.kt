@@ -55,7 +55,17 @@ class ExitManager {
         }
     }
 
-    fun pause() = runBlocking { pauseMutex.lock() }
+    /** A delayed optional input must not survive a pause/resume cycle. */
+    @Volatile
+    var pauseEpoch = 0L
+        private set
+
+    val mayTapNow get() = scope.isActive && !pauseMutex.isLocked
+
+    fun pause() = runBlocking {
+        pauseMutex.lock()
+        pauseEpoch += 1L
+    }
 
     fun resume() = runBlocking { pauseMutex.unlock() }
 

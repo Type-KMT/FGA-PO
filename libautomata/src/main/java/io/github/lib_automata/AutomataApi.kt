@@ -12,6 +12,9 @@ interface AutomataApi {
 
     fun <T> useSameSnapIn(block: () -> T): T
 
+    /** Like useSameSnapIn, but skip [block] entirely when no new source frame is available. */
+    fun <T> useFreshSnapIn(block: () -> T): T? = null
+
     fun <T> useColor(block: () -> T): T
 
     /**

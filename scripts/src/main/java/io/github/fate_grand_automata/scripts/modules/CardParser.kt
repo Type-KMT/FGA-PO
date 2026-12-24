@@ -63,6 +63,7 @@ class CardParser @Inject constructor(api: IFgoAutomataApi, private val servantTr
         strictOwner: Boolean = false,
         strictColors: Boolean = false,
         aokoQbOwner: TeamSlot? = null,
+        reportFailure: Boolean = true,
     ): List<ParsedCard> {
         val cardsGroupedByServant = servantTracker.faceCardsGroupedByServant(strictOwner)
 
@@ -128,7 +129,7 @@ class CardParser @Inject constructor(api: IFgoAutomataApi, private val servantTr
             }
             .map { it.card }
 
-        if (failedToDetermine.isNotEmpty()) {
+        if (reportFailure && failedToDetermine.isNotEmpty()) {
             messages.notify(
                 ScriptNotify.FailedToDetermineCards(failedToDetermine, unknownCardTypes, unknownServants),
             )

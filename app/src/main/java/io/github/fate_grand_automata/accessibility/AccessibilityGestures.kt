@@ -6,15 +6,18 @@ import android.graphics.Path
 import android.os.Build
 import androidx.annotation.RequiresApi
 import io.github.fate_grand_automata.scripts.prefs.IGesturesPreferences
+import io.github.fate_grand_automata.util.requireGesture
 import io.github.lib_automata.GestureService
 import io.github.lib_automata.Location
 import io.github.lib_automata.SingleStroke
 import io.github.lib_automata.Waiter
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import javax.inject.Inject
-import kotlin.coroutines.resume
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.pow
@@ -30,6 +33,9 @@ class AccessibilityGestures @Inject constructor(
     private val wait: Waiter,
 ) : GestureService,
     SingleStroke {
+    // GestureService is scoped to this run. Never finish an old action on a new binding.
+    private val binding = TapperService.binding
+
     fun Path.moveTo(location: Location) = apply {
         moveTo(location.x.toFloat(), location.y.toFloat())
     }
@@ -52,7 +58,7 @@ class AccessibilityGestures @Inject constructor(
             0,
             gesturePrefs.swipeDuration.inWholeMilliseconds,
         )
-        performGesture(swipeStroke)
+        requireGesture(performGesture(swipeStroke))
 
         wait(gesturePrefs.swipeWaitTime)
     }
@@ -86,7 +92,7 @@ class AccessibilityGestures @Inject constructor(
             200L,
             true,
         ).also {
-            performGesture(it)
+            requireGesture(performGesture(it))
         }
 
         while (distanceLeft > 0) {
@@ -106,7 +112,7 @@ class AccessibilityGestures @Inject constructor(
                 swipeDuration,
                 true,
             ).also {
-                performGesture(it)
+                requireGesture(performGesture(it))
             }
 
             from = to
@@ -121,7 +127,7 @@ class AccessibilityGestures @Inject constructor(
             400L,
             false,
         ).also {
-            performGesture(it)
+            requireGesture(performGesture(it))
         }
     }
 
@@ -158,32 +164,59 @@ class AccessibilityGestures @Inject constructor(
         Timber.d("click $location x$times")
 
         repeat(times) {
-            performGesture(stroke)
+            requireGesture(performGesture(stroke))
         }
 
         wait(gesturePrefs.clickWaitTime)
     }
 
-    private suspend fun performGesture(StrokeDesc: GestureDescription.StrokeDescription): Boolean =
-        suspendCancellableCoroutine {
-            val gestureDesc = GestureDescription.Builder()
-                .addStroke(StrokeDesc)
-                .build()
+    private suspend fun performGesture(stroke: GestureDescription.StrokeDescription): Boolean {
+        val session = binding ?: return false
+        val description = GestureDescription.Builder().addStroke(stroke).build()
+        // Accepted strokes can lose their callback when the service goes away. The deadline
+        // includes the configured start delay and hold; timeout is not permission to retry.
+        return awaitGestureResult(stroke.startTime + stroke.duration + 2_000L, {
+            TapperService.binding === session
+        }) { finish ->
+            // Lifecycle changes and the final session check must not race a dispatch.
+            // Only the send is on Main; the script thread still awaits the result.
+            withContext(Dispatchers.Main.immediate) {
+                if (TapperService.binding !== session) return@withContext false
+                session.service.dispatchGesture(
+                    description,
+                    object : AccessibilityService.GestureResultCallback() {
+                        override fun onCompleted(gestureDescription: GestureDescription?) {
+                            finish(true)
+                        }
 
-            val callback = object : AccessibilityService.GestureResultCallback() {
-                override fun onCompleted(gestureDescription: GestureDescription?) {
-                    it.resume(true)
-                }
-
-                override fun onCancelled(gestureDescription: GestureDescription?) {
-                    it.resume(false)
-                }
-            }
-
-            if (TapperService.instance?.dispatchGesture(gestureDesc, callback, null) != true) {
-                it.resume(false)
+                        override fun onCancelled(gestureDescription: GestureDescription?) {
+                            finish(false)
+                        }
+                    },
+                    null,
+                )
             }
         }
+    }
 
     override fun close() {}
+}
+
+/** A rejected dispatch, a cancellation and a missing callback are all unconfirmed input. */
+internal suspend fun awaitGestureResult(
+    timeoutMillis: Long,
+    sameSession: () -> Boolean,
+    dispatch: suspend ((Boolean) -> Unit) -> Boolean,
+): Boolean {
+    val result = CompletableDeferred<Boolean>()
+    if (!sameSession()) return false
+    return withTimeoutOrNull(timeoutMillis) {
+        val accepted = try {
+            dispatch { result.complete(it) }
+        } catch (_: SecurityException) {
+            // The system may revoke the input service while a script is running.
+            false
+        }
+        accepted && result.await() && sameSession()
+    } == true
 }
