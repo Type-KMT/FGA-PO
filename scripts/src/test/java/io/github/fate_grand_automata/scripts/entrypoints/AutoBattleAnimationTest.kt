@@ -9,8 +9,11 @@ import io.github.lib_automata.Clicker
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.GestureService
 import io.github.lib_automata.Location
+import io.github.lib_automata.Pattern
 import io.github.lib_automata.RealClicker
 import io.github.lib_automata.Region
+import io.github.lib_automata.ScreenshotManager
+import io.github.lib_automata.ScreenshotService
 import io.github.lib_automata.SingleStroke
 import io.github.lib_automata.Transformer
 import io.mockk.every
@@ -19,6 +22,8 @@ import io.mockk.verify
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 
@@ -26,6 +31,10 @@ class AutoBattleAnimationTest {
     private class Screen : IFgoAutomataApi by mockk<IFgoAutomataApi>(relaxed = true) {
         var loading = false
         var white = false
+        var battleMenu = false
+        val menu = Region(2000, 360, 400, 80)
+        var freshFrame: () -> Boolean = { true }
+        var beforeWait: (Long) -> Unit = {}
         var reads = 0
         val waits = mutableListOf<Pair<Long, Boolean>>()
         val clicks = mutableListOf<Int>()
@@ -34,15 +43,21 @@ class AutoBattleAnimationTest {
         init {
             every { prefs.gameServer } returns GameServer.Jp.BetterFGO
             every { prefs.useShizuku } returns false
+            every { prefs.useRootForScreenshots } returns false
             every { locations.fadeSamples } returns listOf(Region(880, 500, 800, 400))
             every { locations.loadingIndicatorRegion } returns indicator
+            every { locations.battle.master.battleMenuRegion } returns menu
             every { locations.battle.battleSafeMiddleOfScreenClick } returns Location(1280, 550)
         }
 
         override fun <T> useSameSnapIn(block: () -> T) = block()
+        override fun <T> useFreshSnapIn(block: () -> T): T? = if (freshFrame()) block() else null
+        override fun Region.contains(image: Pattern) = this == menu && battleMenu
         override fun Region.isWhite() = white
+        override fun Region.isBlack() = !white
         override fun Region.matchesTone(white: Boolean): Boolean {
             reads++
+            if (this == menu) return !white && !battleMenu
             return white == this@Screen.white && !(this == indicator && loading)
         }
 
@@ -50,6 +65,7 @@ class AutoBattleAnimationTest {
             clicks += times
         }
         override fun Duration.wait(applyMultiplier: Boolean) {
+            beforeWait(inWholeMilliseconds)
             waits += inWholeMilliseconds to applyMultiplier
         }
     }
@@ -57,8 +73,9 @@ class AutoBattleAnimationTest {
     private val screen = Screen()
     private val tracker = mockk<ServantTracker>(relaxed = true)
     private val clicker = mockk<Clicker> { every { tap(any()) } returns true }
+    private val exitManager = ExitManager()
     private val auto = AutoBattle(
-        ExitManager(), screen, clicker, mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true),
+        exitManager, screen, clicker, mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true),
         mockk(), mockk(), mockk(), mockk(), mockk(), tracker, mockk(),
     )
 
@@ -71,6 +88,10 @@ class AutoBattleAnimationTest {
         auto.runCycle(emptyMap())
         verify(exactly = 0) { clicker.tap(any()) }
         screen.loading = false
+        auto.runCycle(emptyMap())
+        // No loading indicator on a uniformly black frame is not positive battle evidence.
+        verify(exactly = 0) { clicker.tap(any()) }
+        screen.battleMenu = true
         auto.runCycle(emptyMap())
         verify(exactly = 2) { clicker.tap(Location(1280, 550)) }
         assertFalse(auto.skip.scanning)
@@ -94,21 +115,151 @@ class AutoBattleAnimationTest {
     }
 
     @Test
+    fun freshSnapshotPinsOneImageAndNeverFallsBackToTheCachedBuffer() {
+        val area = Region(0, 0, 1200, 720)
+        val cropped = mockk<Pattern>(relaxed = true)
+        val image = mockk<Pattern> { every { crop(area) } returns cropped }
+        val service = mockk<ScreenshotService> { every { takeFreshScreenshot() } returnsMany listOf(image, null) }
+        val manager = ScreenshotManager(
+            mockk { every { gameArea } returns area },
+            service,
+            mockk { every { screenToImage } returns null },
+        )
+        manager.use {
+            assertEquals(
+                true,
+                manager.useFreshSnapIn {
+                    assertSame(cropped, manager.getScreenshot())
+                    assertSame(cropped, manager.getScreenshot())
+                    assertNull(manager.useFreshSnapIn { error("Cannot replace outer snapshot") })
+                    true
+                },
+            )
+            assertNull(manager.useFreshSnapIn { error("No new frame") })
+            assertFalse(manager.usePreviousSnap)
+        }
+        verify(exactly = 0) { service.takeScreenshot() }
+        verify(exactly = 2) { service.takeFreshScreenshot() }
+        verify(exactly = 1) { cropped.close() }
+    }
+
+    @Test
+    fun staleImageReaderFrameCannotAuthorizeEitherStroke() {
+        screen.white = true
+        auto.skip.enterBattle()
+        screen.freshFrame = { false }
+        auto.runCycle(emptyMap())
+        verify(exactly = 0) { clicker.tap(any()) }
+
+        auto.skip.enterBattle()
+        var captures = 0
+        // First capture selects a candidate, second confirms a stroke, third misses.
+        screen.freshFrame = { ++captures != 3 }
+        auto.runCycle(emptyMap())
+        auto.runCycle(emptyMap())
+        verify(exactly = 1) { clicker.tap(any()) }
+    }
+
+    @Test
+    fun cachedInitialCandidateCannotAuthorizeRefreshOrStroke() {
+        screen.white = true
+        auto.skip.enterBattle()
+        var captures = 0
+        // A later acquisition would succeed, but the initial observation was cached.
+        screen.freshFrame = { ++captures > 1 }
+        auto.runCycle(emptyMap())
+        assertEquals(1, captures)
+        verify(exactly = 0) { clicker.tap(any()) }
+        // The next cycle independently observes a fresh candidate and verifies both strokes.
+        auto.runCycle(emptyMap())
+        verify(exactly = 2) { clicker.tap(any()) }
+    }
+
+    @Test
+    fun withdrawalArrivingAfterFirstStrokeDefersToNormalLoopWithoutSecondStroke() {
+        screen.white = true
+        auto.skip.enterBattle()
+        var fresh = 0
+        screen.freshFrame = {
+            fresh++
+            true
+        }
+        var handled = false
+        val screens = mapOf<() -> Boolean, () -> Unit>({ fresh >= 3 } to { handled = true })
+        auto.runCycle(screens)
+        assertFalse(handled)
+        verify(exactly = 1) { clicker.tap(any()) }
+        auto.runCycle(screens)
+        assertTrue(handled)
+        verify(exactly = 1) { clicker.tap(any()) }
+    }
+
+    @Test
+    fun completedPauseResumeInvalidatesAnInFlightWhiteFlash() {
+        screen.white = true
+        auto.skip.enterBattle()
+        screen.beforeWait = {
+            if (it == 50L) {
+                exitManager.pause()
+                exitManager.resume()
+            }
+        }
+        auto.runCycle(emptyMap())
+        auto.runCycle(emptyMap())
+        verify(exactly = 0) { clicker.tap(any()) }
+    }
+
+    @Test
     fun legacyNpOnlyForBetterFgoWithShizuku() {
-        every { screen.prefs.useShizuku } returns true
+        assertUnsupportedCaptureDoesNotSkip()
+    }
+
+    @Test
+    fun betterFgoRootHasNoAnimationOrDarkFallback() {
+        every { screen.prefs.useRootForScreenshots } returns true
+        assertUnsupportedCaptureDoesNotSkip(shizuku = false)
+    }
+
+    private fun assertUnsupportedCaptureDoesNotSkip(shizuku: Boolean = true) {
+        every { screen.prefs.useShizuku } returns shizuku
         auto.startQuest()
         assertEquals(2000L to true, screen.waits.first())
+        assertFalse(auto.skip.enabled)
+        screen.waits.clear()
         screen.clicks.clear()
         screen.white = true
+        screen.freshFrame = { error("Unsupported screenshot source") }
         auto.skip.enterBattle()
         every { tracker.awaitingNp } returns true
         auto.runCycle(emptyMap())
-        assertTrue(screen.clicks.isEmpty())
         every { tracker.awaitingNp } returns false
         auto.runCycle(emptyMap())
-        assertTrue(600L to true in screen.waits)
-        assertEquals(listOf(10), screen.clicks)
+        screen.white = false
+        assertFalse(auto.shouldSkipBetweenWaves())
+        // Previously expected an unconditional 10-stroke white-echo path; it is unsafe
+        // without a fresh frame and optional stroke result.
+        assertTrue(screen.clicks.isEmpty())
+        assertFalse(600L to true in screen.waits)
         verify(exactly = 0) { clicker.tap(any()) }
+    }
+
+    @Test
+    fun onlyFreshConfirmedIdleRearmsAfterAConsumedTurn() {
+        val idle = { true }
+        val screens = mapOf<() -> Boolean, () -> Unit>(idle to {})
+        val onMatched: (() -> Boolean, Boolean) -> Unit = { _, confirmed -> auto.skip.enterBattle(confirmed) }
+        auto.skip.enterBattle()
+        screen.white = true
+        auto.runCycle(emptyMap())
+        verify(exactly = 2) { clicker.tap(any()) }
+        screen.freshFrame = { false }
+        auto.runCycle(screens, onMatched)
+        screen.freshFrame = { true }
+        auto.runCycle(emptyMap())
+        verify(exactly = 2) { clicker.tap(any()) }
+        auto.runCycle(screens, onMatched)
+        auto.runCycle(emptyMap())
+        verify(exactly = 4) { clicker.tap(any()) }
     }
 
     @Test
@@ -119,6 +270,8 @@ class AutoBattleAnimationTest {
         auto.runCycle(emptyMap())
         assertTrue(screen.clicks.isEmpty())
         assertEquals(0, screen.reads)
+        screen.white = false
+        assertTrue(auto.shouldSkipBetweenWaves())
     }
 
     @Test

@@ -11,6 +11,9 @@ interface ScreenshotService : AutoCloseable {
      */
     fun takeScreenshot(): Pattern
 
+    /** A newly acquired frame, never a cached buffer. Unsupported sources abstain. */
+    fun takeFreshScreenshot(): Pattern? = null
+
     /**
      * Starts recording
      *

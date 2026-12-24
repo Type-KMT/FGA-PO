@@ -58,10 +58,12 @@ class AnimationSkipTest {
         skip.enterBattle()
         frame(Fade.BLACK)
         assertFalse(frame(Fade.BLACK))
-        assertTrue(frame(null))
+        assertFalse(frame(null))
+        frame(Fade.WHITE)
+        skip.enterBattle()
         frame(Fade.WHITE)
         assertFalse(frame(Fade.WHITE))
-        assertEquals(listOf(120L, 0L, 60L, 0L, 150L, 50L, 0L, 60L, 0L), events)
+        assertEquals(listOf(120L, 0L, 60L, 0L, 50L, 0L, 60L, 0L), events)
     }
 
     @Test
@@ -97,6 +99,7 @@ class AnimationSkipTest {
     fun changedScreenCancelsFirstOrSecondStroke() {
         skip.enterBattle()
         frame(Fade.WHITE) { null }
+        skip.enterBattle()
         var first = true
         frame(Fade.BLACK) { if (first) Fade.BLACK.also { first = false } else null }
         assertEquals(listOf(50L, 120L, 0L, 60L), events)
@@ -108,6 +111,7 @@ class AnimationSkipTest {
         accepted = false
         frame(Fade.BLACK)
         accepted = true
+        skip.enterBattle()
         frame(Fade.WHITE) {
             pending = events.last() == 60L
             Fade.WHITE
@@ -120,7 +124,8 @@ class AnimationSkipTest {
         skip.enterBattle()
         frame(Fade.WHITE) { null }
         frame(Fade.WHITE)
-        assertEquals(listOf(50L, 50L, 0L, 60L, 0L), events)
+        // Historical ID retained: one missing frame no longer proves the flash ended.
+        assertEquals(listOf(50L), events)
     }
 
     @Test
@@ -128,6 +133,7 @@ class AnimationSkipTest {
         skip.enterBattle()
         frame(Fade.BLACK) { if (events.last() == 60L) null else Fade.BLACK }
         frame(Fade.BLACK)
-        assertEquals(listOf(120L, 0L, 60L, 120L, 0L, 60L, 0L), events)
+        // In particular, a missing second frame cannot yield three strokes on one effect.
+        assertEquals(listOf(120L, 0L, 60L), events)
     }
 }

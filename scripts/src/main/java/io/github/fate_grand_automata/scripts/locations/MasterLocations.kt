@@ -20,10 +20,11 @@ class MasterLocations @Inject constructor(
 ) : IScriptAreaTransforms by scriptAreaTransforms {
     // Master Skills and Stage counter are right-aligned differently,
     // so we use locations relative to a matched location
+    val battleMenuRegion get() = Region(-400, 360, 400, 80).xFromRight()
+
     private val masterOffsetNewUI: Location by lazy {
         automataApi.run {
-            Region(-400, 360, 400, 80)
-                .xFromRight()
+            battleMenuRegion
                 .find(images[Images.BattleMenu])
                 ?.region
                 ?.center

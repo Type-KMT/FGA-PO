@@ -14,22 +14,26 @@ internal class AnimationSkip(
         private set
     private var starting = false
     private var suspendedForNp = false
-    private var consumed: Fade? = null
-    val scanning get() = enabled && (starting || inBattle)
+    private var consumed = false
+    private val active get() = enabled && (starting || inBattle)
+    val scanning get() = active && !consumed && !suspendedForNp
 
     fun interrupt() {
+        // An unknown/short-lived interruption is not proof of a new animation.
         starting = false
-        suspendedForNp = false
-        consumed = null
     }
 
     fun leaveBattle() {
         interrupt()
+        consumed = false
+        suspendedForNp = false
         inBattle = false
     }
 
-    fun enterBattle() {
+    fun enterBattle(confirmedTurn: Boolean = true) {
         interrupt()
+        consumed = !confirmedTurn
+        suspendedForNp = false
         inBattle = true
     }
 
@@ -42,9 +46,14 @@ internal class AnimationSkip(
     }
 
     fun <T> detect(samples: List<T>, black: (T) -> Boolean, white: (T) -> Boolean): Fade? = when {
-        !scanning || samples.isEmpty() -> null
+        // Revalidation of a stroke pair still needs the detector after its one-shot
+        // budget has been consumed. Only discovery of another pair uses scanning.
+        !active || samples.isEmpty() -> null
+
         samples.all(black) -> Fade.BLACK
+
         inBattle && samples.all(white) -> Fade.WHITE
+
         else -> null
     }
 
@@ -55,23 +64,20 @@ internal class AnimationSkip(
             suspendedForNp = true
             return false
         }
-        if (suspendedForNp) {
-            if (fade != null) return false
-            suspendedForNp = false
-        }
+        if (suspendedForNp || consumed) return false
         if (fade == null) {
-            consumed = null
             pause(150.milliseconds)
             return true
         }
-        if (fade == consumed || (starting && fade != Fade.BLACK)) return false
-        consumed = fade
+        if (starting && fade != Fade.BLACK) return false
+        // Consume this opportunity before the first wait. A single bad or missing frame,
+        // a colour change, or a refused stroke is not evidence of a new battle animation.
+        consumed = true
 
         fun stillVisible(): Boolean {
             if (awaitingNp()) return false
             val observed = refresh()
             if (awaitingNp()) return false
-            if (observed != fade) consumed = null
             return observed == fade
         }
 
