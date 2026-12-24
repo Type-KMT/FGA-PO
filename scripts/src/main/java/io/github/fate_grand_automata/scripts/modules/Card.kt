@@ -129,6 +129,11 @@ class Card @Inject constructor(
                     aokoQbOwner = owner.takeIf { npUsage.aokoNpQb },
                     reportFailure = false,
                 )
+                // A timeout alone is recoverable; a hand over a still-visible battle menu is not a plan.
+                if (!attackOpened && images[Images.BattleScreen] in locations.battle.screenCheckRegion) {
+                    reason = AutoBattle.ExitReason.NpTransformationUnverified("^${owner.position}:ATTACK_SCREEN")
+                    return@useSameSnapIn null
+                }
                 val picked = if (npUsage.aokoNpQb) {
                     AokoNpFollowUp.resolve(cards, owner, np.toFieldSlot())
                 } else {
@@ -159,8 +164,6 @@ class Card @Inject constructor(
                 }
             }
             if (plan != null) {
-                // A positive complete hand and NP are stronger than a generic HUD marker.
-                // A failed wait alone does not disprove them; the no-plan branch diagnoses it.
                 try {
                     tapPlan(plan.hand, npUsage.cardsBeforeNP) { plan.nps }
                 } catch (failure: Throwable) {

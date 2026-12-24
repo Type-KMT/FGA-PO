@@ -30,11 +30,14 @@ class NpBattleReplayTest {
     private class Screen : IFgoAutomataApi by mockk<IFgoAutomataApi>(relaxed = true) {
         private val keys = mutableMapOf<Pattern, String>()
         private val regions = mutableMapOf<Region, () -> String>()
+        private val hudSlots = mutableMapOf<Region, FieldSlot>()
         private val openers = mutableMapOf<Location, FieldSlot>()
         var party = mutableMapOf(FieldSlot.A to "base", FieldSlot.B to "second", FieldSlot.C to "third")
         var faces = listOf("second", "super", "super", "third", "super")
         var colors = listOf(Images.Quick, Images.Arts, Images.Quick, Images.Buster, Images.Buster)
         var support: FieldSlot? = null
+        var battleVisible = true
+        val extraHudMatches = mutableMapOf<FieldSlot, Set<String>>()
         val infoOpened = mutableListOf<FieldSlot>()
         private var info: FieldSlot? = null
         var onCapture: () -> Unit = {}
@@ -52,7 +55,7 @@ class NpBattleReplayTest {
                 val template = pattern(id.name)
                 every { images[id] } returns template
             }
-            val idle = region { Images.BattleScreen.name }
+            val idle = region { if (battleVisible) Images.BattleScreen.name else "" }
             every { locations.battle.screenCheckRegion } returns idle
             val infoFace = region { "face:" + party[info] }
             every { locations.battle.servantDetailsFaceCardRegion } returns infoFace
@@ -62,6 +65,7 @@ class NpBattleReplayTest {
             every { locations.battle.extraInfoWindowCloseClick } returns Location(0, 2)
             for (slot in FieldSlot.list) {
                 val portrait = region { "hud:" + party[slot] }
+                hudSlots[portrait] = slot
                 every { locations.battle.servantChangeCheckRegion(slot) } returns portrait
                 val present = region { if (slot in party) Images.ServantExist.name else "" }
                 every { locations.battle.servantPresentRegion(slot) } returns present
@@ -94,7 +98,12 @@ class NpBattleReplayTest {
         }
 
         override fun Region.getPattern(tag: String): Pattern = pattern(regions[this]?.invoke() ?: "skill")
-        override fun Region.contains(image: Pattern): Boolean = key(image) == regions[this]?.invoke()
+        override fun Region.contains(image: Pattern): Boolean {
+            val expected = key(image)
+            val extras = extraHudMatches[hudSlots[this]].orEmpty()
+            return expected == regions[this]?.invoke() ||
+                (expected?.startsWith("hud:") == true && expected.removePrefix("hud:") in extras)
+        }
         override fun Region.contains(images: Collection<Pattern>): Boolean = images.any { it in this }
         override fun Region.exists(image: Pattern, timeout: Duration, similarity: Double?): Boolean = image in this
         override fun Region.find(pattern: Pattern, similarity: Double?): Match? =
@@ -238,6 +247,150 @@ class NpBattleReplayTest {
         screen.party[FieldSlot.A] = "replacement"
         assertFailsWith<AutoBattle.BattleExitException> { tracker.resolvePendingNpTransformation() }
         assertEquals(listOf(FieldSlot.A, FieldSlot.B, FieldSlot.C), screen.infoOpened)
+        tracker.close()
+    }
+
+    @Test
+    fun knownOtherInPendingNpSlotPreventsLearningALaterUnknownFace() {
+        val screen = Screen()
+        val tracker = ServantTracker(screen, mockk(relaxed = true), command)
+        tracker.beginTurn()
+        val roster = tracker.deployed.toMap()
+        tracker.prepareNpTransformation(usage(0))
+        tracker.armNpTransformation(usage(0), setOf(CommandCard.NP.A))
+        assertTrue(tracker.awaitingNp)
+
+        // A and C are visible during the animation; A's HUD positively matches the known B.
+        screen.battleVisible = false
+        screen.party[FieldSlot.A] = "second"
+        screen.party.remove(FieldSlot.B)
+        screen.useSameSnapIn { tracker.notePossibleNpDeparture() }
+
+        // A now contains a present but unknown face. Two stable observations alone are not proof.
+        screen.battleVisible = true
+        screen.party[FieldSlot.A] = "unknown reserve"
+        screen.party[FieldSlot.B] = "second"
+        val failure = assertFailsWith<AutoBattle.BattleExitException> { tracker.resolvePendingNpTransformation() }
+        assertEquals("^1:DEPARTURE", (failure.reason as AutoBattle.ExitReason.NpTransformationUnverified).expected)
+        assertFalse(tracker.hasDeclaredNpForm(TeamSlot.A))
+        assertEquals(1, tracker.checkImages.getValue(TeamSlot.A).checkImage.size)
+        assertEquals(roster, tracker.deployed)
+        assertEquals(listOf(FieldSlot.A, FieldSlot.B, FieldSlot.C), screen.infoOpened)
+        tracker.close()
+        assertFalse(tracker.awaitingNp)
+    }
+
+    private fun replayPendingPortraitConflict(
+        targetPortrait: String,
+        extraPortrait: String,
+        ownerReturns: Boolean,
+        insideRefresh: Boolean,
+    ) {
+        val screen = Screen()
+        val tracker = ServantTracker(screen, mockk(relaxed = true), command)
+        tracker.beginTurn()
+        val roster = tracker.deployed.toMap()
+        tracker.prepareNpTransformation(usage(0))
+        tracker.armNpTransformation(usage(0), setOf(CommandCard.NP.A))
+        assertTrue(tracker.awaitingNp)
+
+        var captures = 0
+        screen.onCapture = {
+            val observation = captures++
+            screen.extraHudMatches.clear()
+            when (observation) {
+                0 -> {
+                    // Two visible HUDs and no idle screen: the target has two positive known matches.
+                    screen.battleVisible = false
+                    screen.party[FieldSlot.A] = targetPortrait
+                    screen.party.remove(FieldSlot.B)
+                    screen.extraHudMatches[FieldSlot.A] = setOf(extraPortrait)
+                }
+
+                1 -> {
+                    // Either a positively identified return or an unresolved new face.
+                    screen.battleVisible = !ownerReturns
+                    screen.party[FieldSlot.A] = if (ownerReturns) "base" else "unknown reserve"
+                    screen.party[FieldSlot.B] = "second"
+                }
+
+                else -> {
+                    screen.battleVisible = true
+                    screen.party[FieldSlot.A] = if (ownerReturns) "super" else "unknown reserve"
+                }
+            }
+        }
+        if (!insideRefresh) {
+            screen.useSameSnapIn { tracker.notePossibleNpDeparture() }
+        }
+
+        if (ownerReturns) {
+            tracker.resolvePendingNpTransformation()
+            assertTrue(tracker.hasDeclaredNpForm(TeamSlot.A))
+            assertFalse(tracker.awaitingNp)
+            assertEquals(listOf(FieldSlot.A, FieldSlot.B, FieldSlot.C, FieldSlot.A), screen.infoOpened)
+        } else {
+            val failure = assertFailsWith<AutoBattle.BattleExitException> { tracker.resolvePendingNpTransformation() }
+            assertEquals("^1:DEPARTURE", (failure.reason as AutoBattle.ExitReason.NpTransformationUnverified).expected)
+            assertFalse(tracker.hasDeclaredNpForm(TeamSlot.A))
+            assertEquals(listOf(FieldSlot.A, FieldSlot.B, FieldSlot.C), screen.infoOpened)
+        }
+        assertEquals(1, tracker.checkImages.getValue(TeamSlot.A).checkImage.size)
+        assertEquals(roster, tracker.deployed)
+        tracker.close()
+        assertFalse(tracker.awaitingNp)
+    }
+
+    @Test
+    fun twoKnownNonOwnersObservedDuringAnimationPreventUnknownFormRegistration() {
+        replayPendingPortraitConflict("second", "third", ownerReturns = false, insideRefresh = false)
+    }
+
+    @Test
+    fun ambiguousOwnerObservedDuringAnimationRequiresUniqueReturn() {
+        replayPendingPortraitConflict("base", "second", ownerReturns = false, insideRefresh = false)
+    }
+
+    @Test
+    fun uniqueOwnerReturnAfterAnimationAmbiguityAllowsActualTransformation() {
+        replayPendingPortraitConflict("base", "second", ownerReturns = true, insideRefresh = false)
+    }
+
+    @Test
+    fun twoKnownNonOwnersInNonIdleRefreshPreventUnknownFormRegistration() {
+        replayPendingPortraitConflict("second", "third", ownerReturns = false, insideRefresh = true)
+    }
+
+    @Test
+    fun ambiguousOwnerInNonIdleRefreshRequiresUniqueReturn() {
+        replayPendingPortraitConflict("base", "second", ownerReturns = false, insideRefresh = true)
+    }
+
+    @Test
+    fun uniqueOwnerReturnDuringRefreshAfterAmbiguityAllowsActualTransformation() {
+        replayPendingPortraitConflict("base", "second", ownerReturns = true, insideRefresh = true)
+    }
+
+    @Test
+    fun aMissingCompanionOrEntirelyHiddenHudIsNotAPositiveReplacement() {
+        val screen = Screen()
+        val tracker = ServantTracker(screen, mockk(relaxed = true), command)
+        tracker.beginTurn()
+        tracker.prepareNpTransformation(usage(0))
+        tracker.armNpTransformation(usage(0), setOf(CommandCard.NP.A))
+        screen.battleVisible = false
+        screen.party.remove(FieldSlot.B)
+        screen.useSameSnapIn { tracker.notePossibleNpDeparture() }
+        screen.party.clear()
+        screen.useSameSnapIn { tracker.notePossibleNpDeparture() }
+
+        screen.battleVisible = true
+        screen.party.putAll(mapOf(FieldSlot.A to "super", FieldSlot.B to "second", FieldSlot.C to "third"))
+        tracker.resolvePendingNpTransformation()
+        assertTrue(tracker.hasDeclaredNpForm(TeamSlot.A))
+        assertFalse(tracker.awaitingNp)
+        assertEquals(listOf(FieldSlot.A, FieldSlot.B, FieldSlot.C, FieldSlot.A), screen.infoOpened)
+        assertEquals(1, tracker.checkImages.getValue(TeamSlot.A).checkImage.size)
         tracker.close()
     }
 

@@ -72,7 +72,7 @@ class AutoBattleAnimationTest {
 
     private val screen = Screen()
     private val tracker = mockk<ServantTracker>(relaxed = true)
-    private val clicker = mockk<Clicker> { every { tap(any()) } returns true }
+    private val clicker = mockk<Clicker> { every { tap(any(), any()) } returns true }
     private val exitManager = ExitManager()
     private val auto = AutoBattle(
         exitManager, screen, clicker, mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true),
@@ -86,14 +86,14 @@ class AutoBattleAnimationTest {
         auto.skip.startQuest(false)
         screen.loading = true
         auto.runCycle(emptyMap())
-        verify(exactly = 0) { clicker.tap(any()) }
+        verify(exactly = 0) { clicker.tap(any(), any()) }
         screen.loading = false
         auto.runCycle(emptyMap())
         // No loading indicator on a uniformly black frame is not positive battle evidence.
-        verify(exactly = 0) { clicker.tap(any()) }
+        verify(exactly = 0) { clicker.tap(any(), any()) }
         screen.battleMenu = true
         auto.runCycle(emptyMap())
-        verify(exactly = 2) { clicker.tap(Location(1280, 550)) }
+        verify(exactly = 2) { clicker.tap(Location(1280, 550), any()) }
         assertFalse(auto.skip.scanning)
     }
 
@@ -111,7 +111,7 @@ class AutoBattleAnimationTest {
         every { tracker.awaitingNp } returns false
         auto.runCycle(emptyMap())
         assertEquals(0, screen.reads)
-        verify(exactly = 0) { clicker.tap(any()) }
+        verify(exactly = 0) { clicker.tap(any(), any()) }
     }
 
     @Test
@@ -149,7 +149,7 @@ class AutoBattleAnimationTest {
         auto.skip.enterBattle()
         screen.freshFrame = { false }
         auto.runCycle(emptyMap())
-        verify(exactly = 0) { clicker.tap(any()) }
+        verify(exactly = 0) { clicker.tap(any(), any()) }
 
         auto.skip.enterBattle()
         var captures = 0
@@ -157,7 +157,7 @@ class AutoBattleAnimationTest {
         screen.freshFrame = { ++captures != 3 }
         auto.runCycle(emptyMap())
         auto.runCycle(emptyMap())
-        verify(exactly = 1) { clicker.tap(any()) }
+        verify(exactly = 1) { clicker.tap(any(), any()) }
     }
 
     @Test
@@ -169,10 +169,10 @@ class AutoBattleAnimationTest {
         screen.freshFrame = { ++captures > 1 }
         auto.runCycle(emptyMap())
         assertEquals(1, captures)
-        verify(exactly = 0) { clicker.tap(any()) }
+        verify(exactly = 0) { clicker.tap(any(), any()) }
         // The next cycle independently observes a fresh candidate and verifies both strokes.
         auto.runCycle(emptyMap())
-        verify(exactly = 2) { clicker.tap(any()) }
+        verify(exactly = 2) { clicker.tap(any(), any()) }
     }
 
     @Test
@@ -188,10 +188,10 @@ class AutoBattleAnimationTest {
         val screens = mapOf<() -> Boolean, () -> Unit>({ fresh >= 3 } to { handled = true })
         auto.runCycle(screens)
         assertFalse(handled)
-        verify(exactly = 1) { clicker.tap(any()) }
+        verify(exactly = 1) { clicker.tap(any(), any()) }
         auto.runCycle(screens)
         assertTrue(handled)
-        verify(exactly = 1) { clicker.tap(any()) }
+        verify(exactly = 1) { clicker.tap(any(), any()) }
     }
 
     @Test
@@ -206,7 +206,25 @@ class AutoBattleAnimationTest {
         }
         auto.runCycle(emptyMap())
         auto.runCycle(emptyMap())
-        verify(exactly = 0) { clicker.tap(any()) }
+        verify(exactly = 0) { clicker.tap(any(), any()) }
+    }
+
+    @Test
+    fun optionalTapCarriesTheEpochOfTheObservedFrame() {
+        // Start at a nonzero epoch so neither a constant nor a late snapshot can pass.
+        exitManager.pause()
+        exitManager.resume()
+        val observed = exitManager.pauseEpoch
+        every { screen.locations.battle.battleSafeMiddleOfScreenClick } answers {
+            exitManager.pause()
+            exitManager.resume()
+            Location(1280, 550)
+        }
+        screen.white = true
+        auto.skip.enterBattle()
+        auto.runCycle(emptyMap())
+        verify(exactly = 1) { clicker.tap(Location(1280, 550), observed) }
+        verify(exactly = 1) { clicker.tap(any(), any()) }
     }
 
     @Test
@@ -240,7 +258,7 @@ class AutoBattleAnimationTest {
         // without a fresh frame and optional stroke result.
         assertTrue(screen.clicks.isEmpty())
         assertFalse(600L to true in screen.waits)
-        verify(exactly = 0) { clicker.tap(any()) }
+        verify(exactly = 0) { clicker.tap(any(), any()) }
     }
 
     @Test
@@ -251,15 +269,15 @@ class AutoBattleAnimationTest {
         auto.skip.enterBattle()
         screen.white = true
         auto.runCycle(emptyMap())
-        verify(exactly = 2) { clicker.tap(any()) }
+        verify(exactly = 2) { clicker.tap(any(), any()) }
         screen.freshFrame = { false }
         auto.runCycle(screens, onMatched)
         screen.freshFrame = { true }
         auto.runCycle(emptyMap())
-        verify(exactly = 2) { clicker.tap(any()) }
+        verify(exactly = 2) { clicker.tap(any(), any()) }
         auto.runCycle(screens, onMatched)
         auto.runCycle(emptyMap())
-        verify(exactly = 4) { clicker.tap(any()) }
+        verify(exactly = 4) { clicker.tap(any(), any()) }
     }
 
     @Test
@@ -302,14 +320,35 @@ class AutoBattleAnimationTest {
         SingleStroke
 
     @Test
+    fun realClickerPassesALiveRunGuardWithoutRecapturingTheEpoch() {
+        val from = Location(1280, 550)
+        val exit = ExitManager()
+        val transform = mockk<Transformer> { every { toScreen(from) } returns from }
+        val service = mockk<Accessible> {
+            every { tap(from, any()) } answers {
+                val maySend = secondArg<() -> Boolean>()
+                assertTrue(maySend())
+                exit.pause()
+                exit.resume()
+                maySend()
+            }
+        }
+        val real = RealClicker(service, exit, transform)
+        val epoch = exit.pauseEpoch
+        assertFalse(real.tap(from, epoch))
+        assertFalse(real.tap(from, epoch))
+        verify(exactly = 1) { service.tap(from, any()) }
+    }
+
+    @Test
     fun realClickerTransformsAndPropagatesDispatchResult() {
         val from = Location(1280, 550)
         val to = Location(640, 275)
         val transform = mockk<Transformer> { every { toScreen(from) } returns to }
-        val service = mockk<Accessible> { every { tap(to) } returnsMany listOf(true, false) }
+        val service = mockk<Accessible> { every { tap(to, any()) } returnsMany listOf(true, false) }
         val real = RealClicker(service, ExitManager(), transform)
-        assertTrue(real.tap(from))
-        assertFalse(real.tap(from))
-        assertFalse(RealClicker(mockk<GestureService>(), ExitManager(), transform).tap(from))
+        assertTrue(real.tap(from, 0L))
+        assertFalse(real.tap(from, 0L))
+        assertFalse(RealClicker(mockk<GestureService>(), ExitManager(), transform).tap(from, 0L))
     }
 }

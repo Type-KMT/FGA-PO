@@ -703,13 +703,23 @@ class ServantTracker @Inject constructor(
         return true
     }
 
-    /** A gap beside a named ally needs a continuity check. A new, unknown face is not
-     * proof of the old owner's return. Frames with no visible ally cannot by themselves
-     * imply death. Called during bounded recovery as well as the outer battle loop.
+    /** A gap beside a named ally or an ambiguous target needs a continuity check. A new,
+     * unknown face is not proof of the old owner's return. Frames with no visible ally
+     * cannot by themselves imply death. Called during bounded recovery and the outer battle loop.
      */
     private fun observeDeparture(pending: PendingNpTransformation, field: NpField) {
         val ticket = pending.ticket
         val target = field[ticket.slot]
+        // Conflicting identities during animation must not be erased by a later unknown face.
+        // An owner among the matches still needs a unique, roster-consistent return.
+        if (target != null && target.any { it != ticket.owner }) {
+            if (ticket.owner in target) {
+                pending.unresolvedGap = true
+            } else {
+                pending.sawDeparture = true
+            }
+            return
+        }
         if (target == null) {
             if (field.any { (pos, matches) -> matches == setOf(ticket.roster[pos]) }) {
                 if (pending.unresolvedGap) pending.sawDeparture = true
@@ -752,7 +762,7 @@ class ServantTracker @Inject constructor(
             }
             if (pending != null) observeDeparture(pending, field)
         }
-        // Use the caller's accepted observation first. Only an unresolved target gap warrants
+        // Use the caller's accepted observation first. Only unresolved target continuity warrants
         // one additional snapshot; losing every HUD or an ally alone does not prove retirement.
         observe(readNpField())
         if ((pending?.unresolvedGap == true && !pending.sawDeparture) ||
