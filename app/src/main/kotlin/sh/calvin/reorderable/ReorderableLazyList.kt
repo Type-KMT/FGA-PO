@@ -1,5 +1,6 @@
 /*
  * Copyright 2023 Calvin Liang
+ * Modified by FGA-PO: remember the derived orientation state for its list-state owner.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -157,7 +158,7 @@ fun rememberReorderableLazyListState(
         top = with(density) { scrollThresholdPadding.calculateTopPadding().toPx() },
         bottom = with(density) { scrollThresholdPadding.calculateBottomPadding().toPx() },
     )
-    val orientation by derivedStateOf { lazyListState.layoutInfo.orientation }
+    val orientation by remember(lazyListState) { derivedStateOf { lazyListState.layoutInfo.orientation } }
     val state = remember(
         scope,
         lazyListState,
@@ -286,7 +287,7 @@ fun LazyItemScope.ReorderableItem(
     animateItemModifier: Modifier = Modifier.animateItem(),
     content: @Composable ReorderableCollectionItemScope.(isDragging: Boolean) -> Unit,
 ) {
-    val orientation by derivedStateOf { state.orientation }
+    val orientation by remember(state) { derivedStateOf { state.orientation } }
     val dragging by state.isItemDragging(key)
     val offsetModifier = if (dragging) {
         Modifier
