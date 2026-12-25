@@ -8,6 +8,7 @@ import androidx.annotation.RequiresApi
 import io.github.fate_grand_automata.scripts.prefs.IGesturesPreferences
 import io.github.fate_grand_automata.util.repeatRequiredClicks
 import io.github.fate_grand_automata.util.requireGesture
+import io.github.fate_grand_automata.util.startRequiredContact
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.GestureService
 import io.github.lib_automata.Location
@@ -62,7 +63,7 @@ class AccessibilityGestures @Inject constructor(
             0,
             gesturePrefs.swipeDuration.inWholeMilliseconds,
         )
-        requireGesture(performGesture(swipeStroke))
+        performRequiredStart(swipeStroke)
 
         wait(gesturePrefs.swipeWaitTime)
     }
@@ -96,7 +97,7 @@ class AccessibilityGestures @Inject constructor(
             200L,
             true,
         ).also {
-            requireGesture(performGesture(it))
+            performRequiredStart(it)
         }
 
         while (distanceLeft > 0) {
@@ -177,6 +178,16 @@ class AccessibilityGestures @Inject constructor(
             )
         }
     }
+
+    private suspend fun performRequiredStart(stroke: GestureDescription.StrokeDescription) =
+        startRequiredContact(exit) { beforeSend ->
+            requireGesture(
+                performGesture(stroke) {
+                    beforeSend()
+                    true
+                },
+            )
+        }
 
     private suspend fun performGesture(
         stroke: GestureDescription.StrokeDescription,

@@ -6,7 +6,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.scopes.ServiceScoped
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.di.service.ServiceCoroutineScope
-import io.github.fate_grand_automata.prefs.core.GameAreaMode
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.scripts.prefs.wantsMediaProjectionToken
@@ -79,7 +78,7 @@ class ScriptRunnerServiceController @Inject constructor(
         screenOffReceiver.register(service) {
             Timber.v("SCREEN OFF")
 
-            scriptManager.pause(ScriptManager.PauseAction.Pause).let { success ->
+            scriptManager.onScreenOff().let { success ->
                 if (success) {
                     val title = context.getString(R.string.script_paused)
                     val msg = context.getString(R.string.screen_turned_off)
@@ -121,12 +120,10 @@ class ScriptRunnerServiceController @Inject constructor(
     }
 
     private fun shouldDisplayPlayButton(): Boolean {
-        val isLandscape = displayHelper.metrics.let { it.widthPixels >= it.heightPixels }
+        val metrics = displayHelper.metrics
+        Timber.v(if (metrics.widthPixels >= metrics.heightPixels) "LANDSCAPE" else "PORTRAIT")
 
-        Timber.v(if (isLandscape) "LANDSCAPE" else "PORTRAIT")
-
-        // Hide overlay in Portrait orientation (unless Surface Duo)
-        return isLandscape || prefsCore.gameAreaMode.get() == GameAreaMode.Duo
+        return runnerOrientationAllowed(metrics.widthPixels, metrics.heightPixels, prefsCore.gameAreaMode.get())
     }
 
     fun onNewMediaProjectionToken() {

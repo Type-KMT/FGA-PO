@@ -450,6 +450,8 @@ Shizukuアプリでサービスを開始してください。
     <string name="root_failed">"ルート権限の取得に失敗"</string>
     <string name="save">"保存"</string>
     <string name="screen_turned_off">"画面がオフになったため一時停止しました"</string>
+    <string name="runner_start_screen_unavailable">"開始しませんでした。画面を点灯し、対応している向きに戻してから、もう一度再生ボタンを押してください。"</string>
+    <string name="runner_start_interrupted_by_screen_off">"開始準備中に画面が消灯したため、中止しました。開始するには、もう一度再生ボタンを押してください。"</string>
     <string name="script_battle_screen">"目的のクエストが右上にあるクエスト一覧、またはそのサポート選択画面"</string>
     <string name="script_exited">"動作終了しました"</string>
     <string name="script_friend_point_summon">"フレンドポイント召喚"</string>

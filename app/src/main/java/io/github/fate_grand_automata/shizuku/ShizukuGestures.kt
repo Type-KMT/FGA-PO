@@ -7,6 +7,7 @@ import io.github.fate_grand_automata.scripts.prefs.IGesturesPreferences
 import io.github.fate_grand_automata.util.KnownException
 import io.github.fate_grand_automata.util.repeatRequiredClicks
 import io.github.fate_grand_automata.util.requireGesture
+import io.github.fate_grand_automata.util.startRequiredContact
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.GestureService
 import io.github.lib_automata.Location
@@ -54,18 +55,20 @@ class ShizukuGestures @Inject constructor(
     override fun swipe(start: Location, end: Location) {
         Timber.d("swipe $start, $end")
 
-        stroke(start, end) { move ->
-            sleep(fingerDownHold)
+        startRequiredContact(exit) { beforeDown ->
+            stroke(start, end, beforeDown = beforeDown) { move ->
+                sleep(fingerDownHold)
 
-            val steps = (gesturePrefs.swipeDuration / moveInterval).toInt().coerceAtLeast(1)
-            val stepDuration = gesturePrefs.swipeDuration / steps
+                val steps = (gesturePrefs.swipeDuration / moveInterval).toInt().coerceAtLeast(1)
+                val stepDuration = gesturePrefs.swipeDuration / steps
 
-            for (step in 1..steps) {
-                move(start + (end - start) * (step.toDouble() / steps))
-                sleep(stepDuration)
+                for (step in 1..steps) {
+                    move(start + (end - start) * (step.toDouble() / steps))
+                    sleep(stepDuration)
+                }
+
+                sleep(fingerUpHold)
             }
-
-            sleep(fingerUpHold)
         }
     }
 
