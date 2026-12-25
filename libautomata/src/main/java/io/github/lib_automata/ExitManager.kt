@@ -5,10 +5,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 
@@ -17,7 +17,9 @@ import kotlin.time.Duration
  */
 class ExitManager {
     private val scope = CoroutineScope(Dispatchers.Default)
-    private val pauseMutex = Mutex()
+    private data class PauseState(val paused: Boolean, val epoch: Long)
+
+    private val pauseState = MutableStateFlow(PauseState(paused = false, epoch = 0L))
 
     fun wait(duration: Duration) {
         checkExitRequested()
@@ -46,31 +48,46 @@ class ExitManager {
         /* Every image search, tap and highlight lands here, so the running-and-not-paused case
            has to skip the dispatch below. Reading both states without locking is enough: this is
            a polling checkpoint, and a stop or pause arriving just after is caught by the next. */
-        if (scope.isActive && !pauseMutex.isLocked) {
+        if (mayTapNow) {
             return
         }
 
         runBlockingOnScope {
-            pauseMutex.withLock { }
+            pauseState.first { !it.paused }
         }
     }
 
     /** A delayed optional input must not survive a pause/resume cycle. */
-    @Volatile
-    var pauseEpoch = 0L
-        private set
+    val pauseEpoch get() = pauseState.value.epoch
 
-    val mayTapNow get() = scope.isActive && !pauseMutex.isLocked
+    val mayTapNow get() = scope.isActive && !pauseState.value.paused
 
-    fun pause() = runBlocking {
-        pauseMutex.lock()
-        pauseEpoch += 1L
+    /** Never wait for a resume on the control thread. Only the first effective pause invalidates input. */
+    fun setPaused(paused: Boolean): Boolean {
+        while (scope.isActive) {
+            val old = pauseState.value
+            if (old.paused == paused) return false
+            val next = PauseState(paused, if (paused) old.epoch + 1 else old.epoch)
+            if (pauseState.compareAndSet(old, next)) return true
+        }
+        return false
     }
 
-    fun resume() = runBlocking { pauseMutex.unlock() }
+    fun pause() {
+        setPaused(true)
+    }
+
+    fun resume() {
+        setPaused(false)
+    }
 
     /**
      * Requests exit
      */
     fun exit() = scope.cancel()
+
+    /** An OS input dispatcher must never wait for the script's pause to end. */
+    fun throwIfStopped() {
+        if (!scope.isActive) throw ScriptAbortException()
+    }
 }

@@ -6,7 +6,9 @@ import android.graphics.Path
 import android.os.Build
 import androidx.annotation.RequiresApi
 import io.github.fate_grand_automata.scripts.prefs.IGesturesPreferences
+import io.github.fate_grand_automata.util.repeatRequiredClicks
 import io.github.fate_grand_automata.util.requireGesture
+import io.github.lib_automata.ExitManager
 import io.github.lib_automata.GestureService
 import io.github.lib_automata.Location
 import io.github.lib_automata.SingleStroke
@@ -32,6 +34,7 @@ import kotlin.math.sqrt
 class AccessibilityGestures @Inject constructor(
     private val gesturePrefs: IGesturesPreferences,
     private val wait: Waiter,
+    private val exit: ExitManager,
 ) : GestureService,
     SingleStroke {
     // GestureService is scoped to this run. Never finish an old action on a new binding.
@@ -165,11 +168,14 @@ class AccessibilityGestures @Inject constructor(
 
         Timber.d("click $location x$times")
 
-        repeat(times) {
-            requireGesture(performGesture(stroke))
+        repeatRequiredClicks(times, exit, { wait(gesturePrefs.clickWaitTime) }) { beforeSend ->
+            requireGesture(
+                performGesture(stroke) {
+                    beforeSend()
+                    true
+                },
+            )
         }
-
-        wait(gesturePrefs.clickWaitTime)
     }
 
     private suspend fun performGesture(
