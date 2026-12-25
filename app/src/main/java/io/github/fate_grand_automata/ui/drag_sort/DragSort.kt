@@ -6,13 +6,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -51,20 +54,23 @@ fun <T> DragSort(
     onClick: ((index: Int) -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
-    val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
-        items.add(to.index, items.removeAt(from.index))
+    val order = remember(items, items.size) { DragSortOrder(items, key) }
+    val reorderableState = androidx.compose.runtime.key(order) {
+        rememberReorderableLazyListState(listState) { from, to ->
+            order.move(from.index, from.key, to.index, to.key)
+        }
     }
     val haptics = LocalHapticFeedback.current
 
-    val itemKeys = items.uniqueKeys(key)
+    val displayed = order.rows()
 
     LazyRow(
         state = listState,
         userScrollEnabled = !fillWidth,
         modifier = modifier,
     ) {
-        itemsIndexed(items, key = { index, _ -> itemKeys[index] }) { index, item ->
-            ReorderableItem(reorderableState, key = itemKeys[index]) { isDragging ->
+        items(displayed, key = { it.first }) { (itemKey, item) ->
+            ReorderableItem(reorderableState, key = itemKey) { isDragging ->
                 val itemStyle = style(item)
                 val inset by animateColorAsState(
                     if (isDragging) MaterialTheme.colorScheme.background else Color.Transparent,
@@ -80,14 +86,17 @@ fun <T> DragSort(
                     modifier = Modifier
                         .then(
                             if (fillWidth) {
-                                Modifier.fillParentMaxWidth(1f / items.size)
+                                Modifier.fillParentMaxWidth(1f / displayed.size)
                             } else {
                                 Modifier
                             },
                         )
                         .then(
                             if (onClick != null) {
-                                Modifier.clickable { onClick(index) }
+                                Modifier.clickable {
+                                    val index = order.indexOf(itemKey)
+                                    if (index >= 0) onClick(index)
+                                }
                             } else {
                                 Modifier
                             },
@@ -111,6 +120,28 @@ fun <T> DragSort(
                         .padding(horizontal = if (fillWidth) 4.dp else 20.dp, vertical = 10.dp),
                 )
             }
+        }
+    }
+}
+
+/** Occurrence keys belong to this editor row only. Move them with their values, even across an equal item. */
+internal class DragSortOrder<T>(private val items: SnapshotStateList<T>, key: (T) -> Any) {
+    private val keys = items.uniqueKeys(key).toMutableStateList()
+
+    fun rows() = keys.toList().zip(items.toList())
+
+    fun indexOf(itemKey: Any) = keys.indexOf(itemKey)
+
+    fun move(fromIndex: Int, fromKey: Any, toIndex: Int, toKey: Any) {
+        val from = indexOf(fromKey)
+        val to = indexOf(toKey)
+        if (from < 0 || to < 0 || from == to || fromIndex == toIndex) return
+        // Layout indices describe the requested direction, not necessarily the current positions.
+        // If the item has already crossed this target, replaying the callback would undo the move.
+        if ((fromIndex < toIndex) != (from < to)) return
+        Snapshot.withMutableSnapshot {
+            items.add(to, items.removeAt(from))
+            keys.add(to, keys.removeAt(from))
         }
     }
 }
