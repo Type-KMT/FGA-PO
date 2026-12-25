@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.DialogInterface
 import android.widget.Toast
+import androidx.annotation.MainThread
 import androidx.compose.runtime.Composable
 import dagger.hilt.EntryPoints
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -78,6 +79,7 @@ class ScriptManager @Inject constructor(
     private val launcherResponseHandler: ScriptLauncherResponseHandler,
     private val shizukuConnection: ShizukuConnection,
 ) {
+    @Volatile
     var scriptState: ScriptState = ScriptState.Stopped
         private set
 
@@ -163,16 +165,20 @@ class ScriptManager @Inject constructor(
         }
 
     private fun onScriptExit(e: Exception) = scope.launch {
-        uiStateHolder.uiState = ScriptRunnerUIState.Idle
-        uiStateHolder.isPlayButtonEnabled = false
-        imageLoader.clearSupportCache()
-
-        // Stop recording
-        scriptState.let { state ->
+        // Publish the run's exit and its Idle UI together on the same thread as pause/resume.
+        val exiting = withContext(Dispatchers.Main.immediate) {
+            val state = scriptState
             if (state is ScriptState.Started) {
                 scriptState = ScriptState.Stopping(state)
             }
+            uiStateHolder.uiState = ScriptRunnerUIState.Idle
+            uiStateHolder.isPlayButtonEnabled = false
+            state
+        }
+        imageLoader.clearSupportCache()
 
+        // Stop recording
+        exiting.let { state ->
             val recording = when (state) {
                 ScriptState.Stopped -> null
                 is ScriptState.Started -> state.recording
@@ -347,32 +353,16 @@ class ScriptManager @Inject constructor(
     enum class PauseAction {
         Pause,
         Resume,
-        Toggle,
     }
 
-    fun pause(action: PauseAction): Boolean {
-        scriptState.let { state ->
-            if (state is ScriptState.Started) {
-                if (state.paused && action != PauseAction.Pause) {
-                    uiStateHolder.uiState = ScriptRunnerUIState.Running
-                    state.entryPoint.exitManager.resume()
-
-                    state.paused = false
-
-                    return true
-                } else if (!state.paused && action != PauseAction.Resume) {
-                    state.entryPoint.exitManager.pause()
-                    uiStateHolder.uiState = ScriptRunnerUIState.Paused(state.entryPoint.pausedStatus())
-
-                    state.paused = true
-
-                    return true
-                }
-            }
-        }
-
-        return false
-    }
+    @MainThread
+    fun pause(action: PauseAction, run: ScriptState.Started? = scriptState as? ScriptState.Started): Boolean =
+        transitionRunPause(
+            run = run,
+            current = { scriptState },
+            paused = action == PauseAction.Pause,
+            publish = { uiStateHolder.uiState = it },
+        )
 
     /**
      * Sets [IPreferences.gameServer] from the Game Server setting.
@@ -534,6 +524,7 @@ class ScriptManager @Inject constructor(
         return null
     }
 
+    @MainThread
     fun stopScript() {
         scriptState.let { state ->
             if (state is ScriptState.Started) {
@@ -549,24 +540,6 @@ class ScriptManager @Inject constructor(
             return
         }
 
-        val recording = try {
-            if (preferences.recordScreen) {
-                withContext(Dispatchers.Main) {
-                    screenshotService.startRecording()
-                }
-            } else {
-                null
-            }
-        } catch (e: Exception) {
-            val msg = context.getString(R.string.cannot_start_recording)
-            Timber.e(e, msg)
-            withContext(Dispatchers.Main) {
-                Toast.makeText(service, "$msg: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
-
-            null
-        }
-
         val entryPoint = entryPointProvider().apply {
             scriptExitListener = {
                 // Runs on the script's thread once it stopped using the resources, and also when
@@ -576,14 +549,29 @@ class ScriptManager @Inject constructor(
             }
         }
 
-        scriptState = ScriptState.Started(entryPoint, recording)
-        uiStateHolder.uiState = ScriptRunnerUIState.Running
+        // Keep the start publication indivisible relative to the Main-thread pause/stop controls.
+        withContext(Dispatchers.Main.immediate) {
+            // Recording already starts on Main. Keep it in the same non-suspending block so
+            // cancellation cannot strand a recording between allocation and publication.
+            val recording = try {
+                if (preferences.recordScreen) screenshotService.startRecording() else null
+            } catch (e: Exception) {
+                val msg = context.getString(R.string.cannot_start_recording)
+                Timber.e(e, msg)
+                Toast.makeText(service, "$msg: ${e.message}", Toast.LENGTH_SHORT).show()
+                null
+            }
 
-        if (recording != null) {
-            uiStateHolder.isRecording = true
+            scriptState = ScriptState.Started(entryPoint, recording)
+            uiStateHolder.uiState = ScriptRunnerUIState.Running
+
+            if (recording != null) {
+                uiStateHolder.isRecording = true
+            }
+
+            // run() starts a separate script thread; don't leave Started without launching it.
+            entryPoint.run()
         }
-
-        entryPoint.run()
     }
 
     private suspend fun scriptPicker(
@@ -629,4 +617,25 @@ class ScriptManager @Inject constructor(
             scope.launch { showBattleExit(service, status) }
         }
     }
+}
+
+/** The caller serializes run-state publication on Main; never publish status for a stale run. */
+@MainThread
+internal fun transitionRunPause(
+    run: ScriptState.Started?,
+    current: () -> ScriptState,
+    paused: Boolean,
+    publish: (ScriptRunnerUIState) -> Unit,
+): Boolean {
+    if (run == null || current() !== run) return false
+    if (!run.entryPoint.exitManager.setPaused(paused)) return false
+
+    val state = if (paused) {
+        ScriptRunnerUIState.Paused(run.entryPoint.pausedStatus())
+    } else {
+        ScriptRunnerUIState.Running
+    }
+    if (current() !== run) return false
+    publish(state)
+    return true
 }

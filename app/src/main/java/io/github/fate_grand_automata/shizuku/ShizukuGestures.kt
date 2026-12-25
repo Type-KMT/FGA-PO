@@ -5,7 +5,9 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import io.github.fate_grand_automata.scripts.prefs.IGesturesPreferences
 import io.github.fate_grand_automata.util.KnownException
+import io.github.fate_grand_automata.util.repeatRequiredClicks
 import io.github.fate_grand_automata.util.requireGesture
+import io.github.lib_automata.ExitManager
 import io.github.lib_automata.GestureService
 import io.github.lib_automata.Location
 import io.github.lib_automata.Waiter
@@ -22,6 +24,7 @@ import kotlin.time.Duration.Companion.milliseconds
 class ShizukuGestures @Inject constructor(
     private val gesturePrefs: IGesturesPreferences,
     private val wait: Waiter,
+    private val exit: ExitManager,
     private val connection: ShizukuConnection,
 ) : GestureService {
     private companion object {
@@ -38,13 +41,10 @@ class ShizukuGestures @Inject constructor(
     override fun click(location: Location, times: Int) {
         Timber.d("click $location x$times")
 
-        repeat(times) {
+        repeatRequiredClicks(times, exit, { wait(gesturePrefs.clickWaitTime) }) { beforeSend ->
             sleep(gesturePrefs.clickDelay)
-
-            stroke(location, location) { sleep(gesturePrefs.clickDuration) }
+            stroke(location, location, beforeDown = beforeSend) { sleep(gesturePrefs.clickDuration) }
         }
-
-        wait(gesturePrefs.clickWaitTime)
     }
 
     /**
@@ -69,7 +69,12 @@ class ShizukuGestures @Inject constructor(
         }
     }
 
-    private fun stroke(start: Location, end: Location, body: ((Location) -> Unit) -> Unit) {
+    private fun stroke(
+        start: Location,
+        end: Location,
+        beforeDown: () -> Unit = {},
+        body: ((Location) -> Unit) -> Unit,
+    ) {
         val service = input
         val downTime = SystemClock.uptimeMillis()
         try {
@@ -82,7 +87,8 @@ class ShizukuGestures @Inject constructor(
                     }
                     service.injectTouch(action, point.x.toFloat(), point.y.toFloat(), downTime)
                 },
-                body,
+                beforeDown = beforeDown,
+                body = body,
             )
         } catch (_: RemoteException) {
             throw KnownException(KnownException.Reason.ShizukuConnectionLost)
@@ -100,8 +106,10 @@ internal fun pressedTouch(
     start: Location,
     end: Location,
     send: (Int, Location) -> Boolean,
+    beforeDown: () -> Unit = {},
     body: ((Location) -> Unit) -> Unit,
 ) {
+    beforeDown()
     requireGesture(send(MotionEvent.ACTION_DOWN, start))
     var last = start
     try {
