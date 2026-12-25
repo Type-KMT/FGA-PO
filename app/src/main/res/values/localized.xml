@@ -329,6 +329,8 @@ Please turn on accessibility for this app from System settings. If it is already
     <string name="stopped_by_user">"Script stopped by user"</string>
     <string name="script_paused">"Script Paused"</string>
     <string name="screen_turned_off">"Script paused due to screen turning off"</string>
+    <string name="runner_start_screen_unavailable">"Run not started. Turn on your screen, return to a supported orientation, and press Play again."</string>
+    <string name="runner_start_interrupted_by_screen_off">"Start canceled because the screen turned off during preparation. Press Play again to start."</string>
     <string name="unexpected_error">"Unexpected Error"</string>
     <string name="script_exited">"Script Exited"</string>
     <string name="lottery_currency_depleted">"Ran out of lottery currency"</string>
