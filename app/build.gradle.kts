@@ -173,7 +173,7 @@ dependencies {
     implementation(libs.coil)
     implementation(libs.coil.gif)
 
-    implementation(libs.reorderable)
+    // Reorderable 3.1.0 is built from its patched sources; see docs/REORDERABLE.md.
 
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
