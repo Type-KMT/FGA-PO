@@ -99,7 +99,7 @@ fun ScriptRunnerUI(
             ) {
                 BadgedBox(
                     badge = {
-                        if (script == ScriptModeEnum.Battle && state == ScriptRunnerUIState.Running) {
+                        if (state.shouldShowCompletedRuns(script, hidePlayButton)) {
                             Badge(
                                 containerColor = Color.Transparent,
                                 contentColor = Color(0xFFA6EEFF),
