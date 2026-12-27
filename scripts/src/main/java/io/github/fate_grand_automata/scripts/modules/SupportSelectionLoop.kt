@@ -55,8 +55,7 @@ class SupportSelectionLoop @Inject constructor(
                 }
 
                 // Refresh support list if not exceeded max refreshes
-                // or if Early Refresh due to lack of scrollbar
-                result is SupportSelectionResult.EarlyRefresh || numberOfUpdates < commonSupportPrefs.maxUpdates -> {
+                numberOfUpdates < commonSupportPrefs.maxUpdates -> {
                     refresher.refreshSupportList()
                     onAllList = false
 
