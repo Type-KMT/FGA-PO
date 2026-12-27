@@ -108,8 +108,12 @@ fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDesti
 
     val context = LocalContext.current
 
-    val startMediaProjection = rememberLauncherForActivityResult(StartMediaProjection()) {
-        vm.onStartMediaProjectionResult(context, it)
+    // Single in-flight launcher: true accepts its result, false discards it after Stop, null is idle.
+    var acceptProjectionResult by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val startMediaProjection = rememberLauncherForActivityResult(StartMediaProjection()) { result ->
+        val accepted = acceptProjectionResult == true
+        acceptProjectionResult = null
+        if (accepted) vm.onStartMediaProjectionResult(context, result)
     }
 
     // Picking the folder from the Start Service flow continues starting afterwards
@@ -159,10 +163,8 @@ fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDesti
         }
     }
 
-    fun toggleOverlayService() {
-        toggling = false
-
-        toggleOverlayService(
+    fun beginStart() {
+        startOverlayService(
             context = context,
             vm = vm,
             pickDirectory = { pickFolder(startAfterwards = true) },
@@ -174,17 +176,39 @@ fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDesti
                 startAfterShizukuPermission = true
                 Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST_CODE)
             },
-            startMediaProjection = { startMediaProjection.launch() },
+            startMediaProjection = {
+                if (acceptProjectionResult == null) {
+                    acceptProjectionResult = true
+                    startMediaProjection.launch()
+                }
+            },
+        )
+    }
+
+    fun requestOverlayService(start: Boolean) {
+        toggling = false
+        dispatchOverlayServiceRequest(
+            start = start,
+            running = ScriptRunnerService.serviceStarted.value,
+            beginStart = ::beginStart,
+            cancelPendingStart = {
+                startAfterPickingFolder = false
+                startAfterShizukuPermission = false
+                if (acceptProjectionResult != null) acceptProjectionResult = false
+            },
+            stop = { ScriptRunnerService.stopService(context) },
         )
     }
 
     dirPicker = rememberLauncherForActivityResult(OpenDocTreePersistable()) {
+        val shouldStart = startAfterPickingFolder
+        startAfterPickingFolder = false
         if (it != null) {
             vm.storageProvider.setRoot(it)
             refreshSetup()
 
-            if (startAfterPickingFolder) {
-                toggleOverlayService()
+            if (shouldStart) {
+                requestOverlayService(start = true)
             }
         }
     }
@@ -192,7 +216,7 @@ fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDesti
     LaunchedEffect(setup.shizukuReady) {
         if (setup.shizukuReady && startAfterShizukuPermission) {
             startAfterShizukuPermission = false
-            toggleOverlayService()
+            requestOverlayService(start = true)
         }
     }
 
@@ -200,7 +224,7 @@ fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDesti
         refreshSetup()
 
         if (toggling || vm.autoStartService) {
-            toggleOverlayService()
+            requestOverlayService(start = true)
         }
     }
 
@@ -263,7 +287,7 @@ fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDesti
     MainScreenContent(
         navigate = navigate,
         overlayServiceStarted = overlayServiceStarted,
-        toggleOverlayService = { toggleOverlayService() },
+        requestOverlayService = ::requestOverlayService,
         setupSteps = setupSteps,
     )
 }
@@ -285,7 +309,23 @@ private data class SetupState(
     }
 }
 
-private fun toggleOverlayService(
+/** Explicit Stop cancels pending starts even if the displayed running state is now stale. */
+internal inline fun dispatchOverlayServiceRequest(
+    start: Boolean,
+    running: Boolean,
+    beginStart: () -> Unit,
+    cancelPendingStart: () -> Unit,
+    stop: () -> Unit,
+) {
+    if (start) {
+        if (!running) beginStart()
+    } else {
+        cancelPendingStart()
+        if (running) stop()
+    }
+}
+
+private fun startOverlayService(
     context: Context,
     vm: MainScreenViewModel,
     pickDirectory: () -> Unit,
@@ -302,8 +342,7 @@ private fun toggleOverlayService(
     }
 
     if (vm.prefsCore.useShizuku.get()) {
-        // Only starting needs Shizuku; a running service must stay stoppable after Shizuku died
-        if (!ScriptRunnerService.serviceStarted.value && !isShizukuReady()) {
+        if (!isShizukuReady()) {
             if (Shizuku.pingBinder()) {
                 requestShizukuPermission()
             } else {
@@ -322,17 +361,9 @@ private fun toggleOverlayService(
 
     requestNotifications()
 
-    if (ScriptRunnerService.serviceStarted.value) {
-        ScriptRunnerService.stopService(context)
+    if (vm.prefs.wantsMediaProjectionToken && ScriptRunnerService.mediaProjectionToken == null) {
+        startMediaProjection()
     } else {
-        if (vm.prefs.wantsMediaProjectionToken) {
-            if (ScriptRunnerService.mediaProjectionToken == null) {
-                startMediaProjection()
-                return
-            }
-        }
-
-        // if we already have a token or are using root mode
         ScriptRunnerService.startService(context)
     }
 }
@@ -348,7 +379,7 @@ sealed class MainScreenDestinations {
 private fun MainScreenContent(
     navigate: (MainScreenDestinations) -> Unit,
     overlayServiceStarted: Boolean,
-    toggleOverlayService: () -> Unit,
+    requestOverlayService: (Boolean) -> Unit,
     setupSteps: List<SetupStep>,
 ) {
     Box(
@@ -384,7 +415,8 @@ private fun MainScreenContent(
 
         OverlayServiceToggleButton(
             serviceStarted = overlayServiceStarted,
-            toggleService = toggleOverlayService,
+            // Capture the button's rendered intent, not the state at click time.
+            toggleService = { requestOverlayService(!overlayServiceStarted) },
         )
     }
 }
