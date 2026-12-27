@@ -107,8 +107,8 @@ class MainScreenViewModel @Inject constructor(
     fun onStartMediaProjectionResult(context: Context, intent: Intent?) {
         if (intent == null) {
             Timber.i("MediaProjection cancelled by user")
-            ScriptRunnerService.stopService(context)
-        } else {
+            // No service was started for this request; cancellation must not stop a later start.
+        } else if (!ScriptRunnerService.serviceStarted.value) {
             ScriptRunnerService.startService(context)
             ScriptRunnerService.mediaProjectionToken = intent
         }
