@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults.cardColors
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,9 +62,7 @@ fun SkillCommandGroup(config: BattleConfigCore, vm: BattleConfigScreenViewModel,
         var draftPrefill by remember { mutableStateOf(cmd) }
         var pasteRevision by remember { mutableIntStateOf(0) }
         val unavailablePaste = stringResource(R.string.fga_po_clipboard_no_text)
-        val strictInvalidCommand = stringResource(R.string.fga_po_strict_syntax_help)
-        val servantColorHelp = stringResource(R.string.fga_po_servant_color_help)
-        val transformationHelp = stringResource(R.string.fga_po_np_transform_help)
+        var showHelp by remember { mutableStateOf(false) }
 
         Column {
             key(pasteRevision) {
@@ -88,11 +88,12 @@ fun SkillCommandGroup(config: BattleConfigCore, vm: BattleConfigScreenViewModel,
                 )
             }
 
-            Row(
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .horizontalScroll(rememberScrollState()),
-            ) {
+            FlowRow(modifier = Modifier.padding(horizontal = 16.dp)) {
+                FilterChip(
+                    selected = showHelp,
+                    onClick = { showHelp = !showHelp },
+                    label = { Text(stringResource(R.string.help)) },
+                )
                 TextButton(
                     enabled = clipboard != null,
                     onClick = {
@@ -118,26 +119,21 @@ fun SkillCommandGroup(config: BattleConfigCore, vm: BattleConfigScreenViewModel,
                     Text(stringResource(R.string.fga_po_copy_saved))
                 }
             }
-            Text(
-                text = strictInvalidCommand,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-
-            Text(
-                text = servantColorHelp,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-
-            Text(
-                text = transformationHelp,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-
             if (errorMessage.isNotBlank()) {
                 PreferenceError(errorMessage)
+            }
+            if (showHelp) {
+                listOf(
+                    R.string.fga_po_np_transform_help,
+                    R.string.fga_po_strict_syntax_help,
+                    R.string.fga_po_servant_color_help,
+                ).forEach { help ->
+                    Text(
+                        text = stringResource(help),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
             }
         }
     } else {
