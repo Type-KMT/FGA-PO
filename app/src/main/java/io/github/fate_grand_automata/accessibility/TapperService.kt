@@ -11,15 +11,21 @@ import io.github.fate_grand_automata.scripts.enums.GameServers
 import timber.log.Timber
 
 class TapperService : AccessibilityService() {
+    internal class Binding(val service: TapperService)
+
     companion object {
         private val mServiceStarted = mutableStateOf(false)
         val serviceStarted: State<Boolean> = mServiceStarted
 
-        var instance: TapperService? = null
+        // A new token even if Android reuses the service object for a later binding.
+        @Volatile
+        internal var binding: Binding? = null
             private set(value) {
                 field = value
                 mServiceStarted.value = value != null
             }
+
+        val instance: TapperService? get() = binding?.service
     }
 
     override fun onServiceConnected() {
@@ -30,7 +36,7 @@ class TapperService : AccessibilityService() {
             packageNames = GameServers.packageNames.keys.toTypedArray()
         }
 
-        instance = this
+        binding = Binding(this)
 
         super.onServiceConnected()
     }
@@ -38,9 +44,14 @@ class TapperService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         Timber.i("Accessibility Service unbind")
         Toast.makeText(this, "FGA Accessibility stopped", Toast.LENGTH_SHORT).show()
-        instance = null
+        if (instance === this) binding = null
 
         return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        if (instance === this) binding = null
+        super.onDestroy()
     }
 
     /**

@@ -1,16 +1,11 @@
 package io.github.fate_grand_automata.util
 
 import android.content.Context
-import android.content.res.AssetManager
 import io.github.fate_grand_automata.SupportImageKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import timber.log.Timber
-import java.security.DigestInputStream
-import java.security.DigestOutputStream
-import java.security.MessageDigest
 
 class SupportImageExtractor(val context: Context, val storageProvider: StorageProvider) {
     private val SupportImageKind.assetFolder
@@ -34,43 +29,12 @@ class SupportImageExtractor(val context: Context, val storageProvider: StoragePr
                     val subAssetPath = "$assetPath/$subFileName"
                     val subOutName = "$assetFileName/$subFileName"
 
-                    copyAssetToFile(
-                        assets,
-                        subAssetPath,
-                        writer,
-                        subOutName,
-                    )
+                    writer.extractMissing(subOutName) { assets.open(subAssetPath) }
                 }
             } else {
-                copyAssetToFile(
-                    assets,
-                    assetPath,
-                    writer,
-                    assetFileName,
-                )
+                writer.extractMissing(assetFileName) { assets.open(assetPath) }
             }
         }
-    }
-
-    private fun copyAssetToFile(Assets: AssetManager, AssetPath: String, writer: SupportImageWriter, fileName: String) {
-        // this should prevent
-        val originalDigest = MessageDigest.getInstance("SHA-256")
-        val copiedFileDigest = MessageDigest.getInstance("SHA-256")
-        do {
-            originalDigest.reset()
-            copiedFileDigest.reset()
-
-            val assetStream = DigestInputStream(Assets.open(AssetPath), originalDigest)
-            assetStream.use {
-                val outStream = DigestOutputStream(writer.write(fileName), copiedFileDigest)
-                outStream.use {
-                    assetStream.copyTo(outStream)
-                }
-            }
-            if (!MessageDigest.isEqual(originalDigest.digest(), copiedFileDigest.digest())) {
-                Timber.w("Digests were not equal")
-            }
-        } while (!MessageDigest.isEqual(originalDigest.digest(), copiedFileDigest.digest()))
     }
 
     suspend fun extract() =

@@ -18,11 +18,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.ui.Heading
 import kotlinx.coroutines.launch
+
+// Do not let a row's nested scroll change the target of an in-flight Wave-tab transition.
+private object WavePagerNestedScrollConnection : NestedScrollConnection
 
 @Composable
 fun CardPriorityView(items: SnapshotStateList<CardPriorityListItem>) {
@@ -50,6 +54,9 @@ fun CardPriorityView(items: SnapshotStateList<CardPriorityListItem>) {
 
             HorizontalPager(
                 state = pagerState,
+                // Wave tabs own page navigation; horizontal card drags belong to the rows.
+                userScrollEnabled = false,
+                pageNestedScrollConnection = WavePagerNestedScrollConnection,
                 verticalAlignment = Alignment.Top,
                 modifier = Modifier
                     .fillMaxWidth(),

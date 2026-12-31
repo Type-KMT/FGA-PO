@@ -6,7 +6,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.scopes.ServiceScoped
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.di.service.ServiceCoroutineScope
-import io.github.fate_grand_automata.prefs.core.GameAreaMode
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.scripts.prefs.wantsMediaProjectionToken
@@ -15,7 +14,9 @@ import io.github.fate_grand_automata.util.DisplayHelper
 import io.github.fate_grand_automata.util.ImageLoader
 import io.github.fate_grand_automata.util.ScreenOffReceiver
 import io.github.fate_grand_automata.util.ScriptMessages
+import io.github.fate_grand_automata.util.ScriptState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -77,7 +78,7 @@ class ScriptRunnerServiceController @Inject constructor(
         screenOffReceiver.register(service) {
             Timber.v("SCREEN OFF")
 
-            scriptManager.pause(ScriptManager.PauseAction.Pause).let { success ->
+            scriptManager.onScreenOff().let { success ->
                 if (success) {
                     val title = context.getString(R.string.script_paused)
                     val msg = context.getString(R.string.screen_turned_off)
@@ -107,28 +108,22 @@ class ScriptRunnerServiceController @Inject constructor(
         } else {
             overlay.hide()
 
-            // Pause if script is running
-            scope.launch {
-                // This delay is to avoid race-condition with screen turn OFF listener
-                delay(1.seconds)
-
-                scriptManager.pause(ScriptManager.PauseAction.Pause).let { success ->
-                    if (success) {
-                        val msg = context.getString(R.string.script_paused)
-                        messages.toast(msg)
-                    }
-                }
+            scope.launch(Dispatchers.Main.immediate) {
+                val paused = pauseAfterScreenChange(
+                    current = { scriptManager.scriptState },
+                    overlayVisible = ::shouldDisplayPlayButton,
+                    pause = { scriptManager.pause(ScriptManager.PauseAction.Pause, it) },
+                )
+                if (paused) messages.toast(context.getString(R.string.script_paused))
             }
         }
     }
 
     private fun shouldDisplayPlayButton(): Boolean {
-        val isLandscape = displayHelper.metrics.let { it.widthPixels >= it.heightPixels }
+        val metrics = displayHelper.metrics
+        Timber.v(if (metrics.widthPixels >= metrics.heightPixels) "LANDSCAPE" else "PORTRAIT")
 
-        Timber.v(if (isLandscape) "LANDSCAPE" else "PORTRAIT")
-
-        // Hide overlay in Portrait orientation (unless Surface Duo)
-        return isLandscape || prefsCore.gameAreaMode.get() == GameAreaMode.Duo
+        return runnerOrientationAllowed(metrics.widthPixels, metrics.heightPixels, prefsCore.gameAreaMode.get())
     }
 
     fun onNewMediaProjectionToken() {
@@ -147,4 +142,19 @@ class ScriptRunnerServiceController @Inject constructor(
             overlay.show()
         }
     }
+}
+
+/** Give screen-off priority, without applying a delayed rotation event to a later run or user action. */
+internal suspend fun pauseAfterScreenChange(
+    current: () -> ScriptState,
+    overlayVisible: () -> Boolean,
+    pause: (ScriptState.Started) -> Boolean,
+    waitForScreenOff: suspend () -> Unit = { delay(1.seconds) },
+): Boolean {
+    val run = current() as? ScriptState.Started ?: return false
+    val exit = run.entryPoint.exitManager
+    val epoch = exit.pauseEpoch
+    if (!exit.mayTapNow) return false
+    waitForScreenOff()
+    return current() === run && !overlayVisible() && exit.pauseEpoch == epoch && exit.mayTapNow && pause(run)
 }

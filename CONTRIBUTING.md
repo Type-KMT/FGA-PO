@@ -1,9 +1,11 @@
 
 #  Contribution Guide
 
+For Personal Order, follow [AGENTS.md](AGENTS.md) and [maintenance](docs/MAINTENANCE.md). The inherited upstream guidance below is not authorization to push upstream, use the original signing keys, deploy, or send translations to POEditor.
+
 Do you want to contribute to the source code? If you are interested, take a look at the [open issues](https://github.com/Fate-Grand-Automata/FGA/issues).
 
-If you just want to edit translations, go to https://poeditor.com/join/project/67PXOyBGI0 and add/edit them there.
+For this fork, edit local Android resources. Upstream POEditor contributions are a separate activity.
 
 ##  Getting Started
 
@@ -18,9 +20,9 @@ Once you're ready:
 
 1. Fork the repository and clone it to your local machine.
 2. Open the project with Android Studio.
-3. If you are working on a specific issue, it is good practice to create and stage changes on a new branch based on the issue name.
-4. You can create a new branch by using the following commands: `git checkout -b issue-name`.
-5. If you want to debug your app, you should set the [versionCode](https://github.com/Fate-Grand-Automata/FGA/blob/ba8d04edc7c6a13b9c519cd102566574c00f2506/app/build.gradle#L38) to the value of your currently installed FGA version. The default value is 1 and Android does not allow downgrading apps to older versions.
+3. Start changes from Personal Order `main` using an isolated branch.
+4. Open a Draft PR targeting `main`; do not update upstream or publish builds.
+5. Personal Order version codes are independent from upstream. Keep the release application ID stable and follow the release version rules in [maintenance](docs/MAINTENANCE.md).
 
   
 

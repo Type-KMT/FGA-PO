@@ -4,7 +4,9 @@ import android.app.Service
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.DialogInterface
+import android.os.PowerManager
 import android.widget.Toast
+import androidx.annotation.MainThread
 import androidx.compose.runtime.Composable
 import dagger.hilt.EntryPoints
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -37,6 +39,7 @@ import io.github.fate_grand_automata.ui.launcher.ScriptLauncherResponse
 import io.github.fate_grand_automata.ui.runner.ScriptRunnerUIState
 import io.github.fate_grand_automata.ui.runner.ScriptRunnerUIStateHolder
 import io.github.fate_grand_automata.ui.support_img_namer.showSupportImageNamer
+import io.github.fate_grand_automata.util.DisplayHelper
 import io.github.fate_grand_automata.util.FakedComposeView
 import io.github.fate_grand_automata.util.ImageLoader
 import io.github.fate_grand_automata.util.KnownException
@@ -77,7 +80,10 @@ class ScriptManager @Inject constructor(
     @param:ServiceCoroutineScope private val scope: CoroutineScope,
     private val launcherResponseHandler: ScriptLauncherResponseHandler,
     private val shizukuConnection: ShizukuConnection,
+    private val powerManager: PowerManager,
+    private val displayHelper: DisplayHelper,
 ) {
+    @Volatile
     var scriptState: ScriptState = ScriptState.Stopped
         private set
 
@@ -91,9 +97,10 @@ class ScriptManager @Inject constructor(
 
     /**
      * Set while [startScript] prepares a run. [scriptState] stays [ScriptState.Stopped] until the
-     * script thread starts, and the play button is enabled again before that.
+     * script thread starts. Play stays disabled during preparation and is restored on start or cleanup.
      */
     private val isStarting = AtomicBoolean(false)
+    private val pendingStartScreenOff = PendingStartScreenOff()
 
     @Synchronized
     fun releaseRunResources() {
@@ -163,16 +170,20 @@ class ScriptManager @Inject constructor(
         }
 
     private fun onScriptExit(e: Exception) = scope.launch {
-        uiStateHolder.uiState = ScriptRunnerUIState.Idle
-        uiStateHolder.isPlayButtonEnabled = false
-        imageLoader.clearSupportCache()
-
-        // Stop recording
-        scriptState.let { state ->
+        // Publish the run's exit and its Idle UI together on the same thread as pause/resume.
+        val exiting = withContext(Dispatchers.Main.immediate) {
+            val state = scriptState
             if (state is ScriptState.Started) {
                 scriptState = ScriptState.Stopping(state)
             }
+            uiStateHolder.uiState = ScriptRunnerUIState.Idle
+            uiStateHolder.isPlayButtonEnabled = false
+            state
+        }
+        imageLoader.clearSupportCache()
 
+        // Stop recording
+        exiting.let { state ->
             val recording = when (state) {
                 ScriptState.Stopped -> null
                 is ScriptState.Started -> state.recording
@@ -195,7 +206,9 @@ class ScriptManager @Inject constructor(
                         }
                     }
 
-                    uiStateHolder.isRecording = false
+                    withContext(Dispatchers.Main.immediate) {
+                        completeRecordingUi(scriptState, recording) { uiStateHolder.isRecording = false }
+                    }
                 }
             }
         }
@@ -328,9 +341,11 @@ class ScriptManager @Inject constructor(
             }
         }
 
-        scriptState = ScriptState.Stopped
-        delay(250.milliseconds)
-        uiStateHolder.isPlayButtonEnabled = true
+        completeRunCooldown(
+            current = { scriptState },
+            publishStopped = { scriptState = ScriptState.Stopped },
+            enablePlay = { uiStateHolder.isPlayButtonEnabled = !isStarting.get() },
+        )
     }
 
     private fun getEntryPoint(entryPoint: ScriptEntryPoint): EntryPoint = when (preferences.scriptMode) {
@@ -347,31 +362,21 @@ class ScriptManager @Inject constructor(
     enum class PauseAction {
         Pause,
         Resume,
-        Toggle,
     }
 
-    fun pause(action: PauseAction): Boolean {
-        scriptState.let { state ->
-            if (state is ScriptState.Started) {
-                if (state.paused && action != PauseAction.Pause) {
-                    uiStateHolder.uiState = ScriptRunnerUIState.Running
-                    state.entryPoint.exitManager.resume()
+    @MainThread
+    fun pause(action: PauseAction, run: ScriptState.Started? = scriptState as? ScriptState.Started): Boolean =
+        transitionRunPause(
+            run = run,
+            current = { scriptState },
+            paused = action == PauseAction.Pause,
+            publish = { uiStateHolder.uiState = it },
+        )
 
-                    state.paused = false
-
-                    return true
-                } else if (!state.paused && action != PauseAction.Resume) {
-                    state.entryPoint.exitManager.pause()
-                    uiStateHolder.uiState = ScriptRunnerUIState.Paused(state.entryPoint.pausedStatus())
-
-                    state.paused = true
-
-                    return true
-                }
-            }
-        }
-
-        return false
+    @MainThread
+    fun onScreenOff(): Boolean {
+        pendingStartScreenOff.screenOff(scriptState, isStarting.get())
+        return pause(PauseAction.Pause)
     }
 
     /**
@@ -429,8 +434,9 @@ class ScriptManager @Inject constructor(
         return foregroundPackage?.let { GameServers.fromPackageName(it) }
     }
 
+    @MainThread
     fun startScript(context: Context, screenshotService: ScreenshotService, componentBuilder: ScriptComponentBuilder) {
-        if (scriptState !is ScriptState.Stopped || !isStarting.compareAndSet(false, true)) {
+        if (!pendingStartScreenOff.reserveStart(scriptState, uiStateHolder.isPlayButtonEnabled, isStarting)) {
             return
         }
 
@@ -449,9 +455,14 @@ class ScriptManager @Inject constructor(
                     releaseRunResources()
                 }
                 isStarting.set(false)
+                withContext(Dispatchers.Main.immediate) {
+                    if (scriptState is ScriptState.Stopped && !isStarting.get()) {
+                        uiStateHolder.isPlayButtonEnabled = true
+                    }
+                }
             }
 
-            // Shown after releasing the reservation, so Play works again while it's open
+            // Shown after releasing the reservation, so Play works again while it is open
             failure?.let { messageBox.show(it.title, it.message) }
         }
     }
@@ -470,8 +481,6 @@ class ScriptManager @Inject constructor(
     ): StartFailure? {
         if (!updateGameServer()) {
             Timber.w("Game Server: auto-detect found no FGO app, not starting")
-
-            uiStateHolder.isPlayButtonEnabled = true
 
             return StartFailure(
                 context.getString(R.string.p_game_server),
@@ -509,15 +518,12 @@ class ScriptManager @Inject constructor(
 
             val msg = e.displayMessage(context)
 
-            uiStateHolder.isPlayButtonEnabled = true
-
             return StartFailure(context.getString(R.string.unexpected_error), msg)
         }
 
         val skillUpgradeState = hiltEntryPoint.skillUpgradeState()
         val resp = scriptPicker(context, detectedMode, skillUpgradeState)
 
-        uiStateHolder.isPlayButtonEnabled = true
         launcherResponseHandler.handle(resp)
         if (resp is ScriptLauncherResponse.Skill) {
             skillUpgradeState.targetLevels = resp.targetLevels
@@ -534,6 +540,7 @@ class ScriptManager @Inject constructor(
         return null
     }
 
+    @MainThread
     fun stopScript() {
         scriptState.let { state ->
             if (state is ScriptState.Started) {
@@ -549,24 +556,6 @@ class ScriptManager @Inject constructor(
             return
         }
 
-        val recording = try {
-            if (preferences.recordScreen) {
-                withContext(Dispatchers.Main) {
-                    screenshotService.startRecording()
-                }
-            } else {
-                null
-            }
-        } catch (e: Exception) {
-            val msg = context.getString(R.string.cannot_start_recording)
-            Timber.e(e, msg)
-            withContext(Dispatchers.Main) {
-                Toast.makeText(service, "$msg: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
-
-            null
-        }
-
         val entryPoint = entryPointProvider().apply {
             scriptExitListener = {
                 // Runs on the script's thread once it stopped using the resources, and also when
@@ -576,14 +565,55 @@ class ScriptManager @Inject constructor(
             }
         }
 
-        scriptState = ScriptState.Started(entryPoint, recording)
-        uiStateHolder.uiState = ScriptRunnerUIState.Running
+        // Keep the start publication indivisible relative to the Main-thread pause/stop controls.
+        withContext(Dispatchers.Main.immediate) {
+            // Recording already starts on Main. Keep it in the same non-suspending block so
+            // cancellation cannot strand a recording between allocation and publication.
+            val launched = launchRunWithRecording(
+                canStart = {
+                    val metrics = displayHelper.metrics
+                    pendingStartScreenOff.permitsLaunch && canStartFromScreen(
+                        powerManager.isInteractive,
+                        metrics.widthPixels,
+                        metrics.heightPixels,
+                        prefsCore.gameAreaMode.get(),
+                    )
+                },
+                startRecording = {
+                    try {
+                        if (preferences.recordScreen) screenshotService.startRecording() else null
+                    } catch (e: Exception) {
+                        val msg = context.getString(R.string.cannot_start_recording)
+                        Timber.e(e, msg)
+                        Toast.makeText(service, "$msg: ${e.message}", Toast.LENGTH_SHORT).show()
+                        null
+                    }
+                },
+                closeAbortedRecording = { recording ->
+                    runCatching { recording.close() }
+                        .onFailure { Timber.w(it, "Failed to close a recording from a canceled start") }
+                },
+                launch = { recording ->
+                    scriptState = ScriptState.Started(entryPoint, recording)
+                    uiStateHolder.uiState = ScriptRunnerUIState.Running
 
-        if (recording != null) {
-            uiStateHolder.isRecording = true
+                    uiStateHolder.isRecording = recording != null
+                    uiStateHolder.isPlayButtonEnabled = true
+
+                    // run() starts a separate script thread; don't leave Started without launching it.
+                    entryPoint.run()
+                },
+            )
+            if (!launched) {
+                val reason = if (pendingStartScreenOff.permitsLaunch) {
+                    R.string.runner_start_screen_unavailable
+                } else {
+                    R.string.runner_start_interrupted_by_screen_off
+                }
+                Timber.w("Run not started because the screen turned off or orientation is unsupported")
+                messages.notify(context.getString(reason))
+            }
         }
-
-        entryPoint.run()
     }
 
     private suspend fun scriptPicker(
@@ -612,7 +642,6 @@ class ScriptManager @Inject constructor(
                 setView(composeView.view)
 
                 setOnDismissListener {
-                    uiStateHolder.isPlayButtonEnabled = true
                     composeView.close()
                     try {
                         continuation.resume(ScriptLauncherResponse.Cancel)
@@ -629,4 +658,25 @@ class ScriptManager @Inject constructor(
             scope.launch { showBattleExit(service, status) }
         }
     }
+}
+
+/** The caller serializes run-state publication on Main; never publish status for a stale run. */
+@MainThread
+internal fun transitionRunPause(
+    run: ScriptState.Started?,
+    current: () -> ScriptState,
+    paused: Boolean,
+    publish: (ScriptRunnerUIState) -> Unit,
+): Boolean {
+    if (run == null || current() !== run) return false
+    if (!run.entryPoint.exitManager.setPaused(paused)) return false
+
+    val state = if (paused) {
+        ScriptRunnerUIState.Paused(run.entryPoint.pausedStatus())
+    } else {
+        ScriptRunnerUIState.Running
+    }
+    if (current() !== run) return false
+    publish(state)
+    return true
 }

@@ -79,6 +79,19 @@ class ScreenshotManager @Inject constructor(
         }
     }
 
+    /** Do not replace an outer snapshot or silently substitute a previous frame. */
+    fun <T> useFreshSnapIn(block: () -> T): T? {
+        if (usePreviousSnap) return null
+        val frame = screenshotService.takeFreshScreenshot() ?: return null
+        keepAsPrevious(frame.crop(gameAreaManager.gameArea * (scale.screenToImage ?: 1.0)))
+        usePreviousSnap = true
+        return try {
+            block()
+        } finally {
+            usePreviousSnap = false
+        }
+    }
+
     /**
      * Releases the memory reserved for the cached screenshot and helper images.
      */

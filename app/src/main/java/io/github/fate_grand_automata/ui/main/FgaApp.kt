@@ -22,6 +22,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -216,6 +217,7 @@ private fun FgaNavDisplay(
         },
         entryProvider = entryProvider {
             entry<Route.Home> {
+                val wikiBase = stringResource(R.string.link_wiki)
                 MainScreen(
                     vm = vm,
                     navigate = {
@@ -239,7 +241,7 @@ private fun FgaNavDisplay(
                             }
 
                             is MainScreenDestinations.WikiPage -> {
-                                context.openLinkIntent(context.getString(R.string.link_wiki) + it.page)
+                                context.openLinkIntent(wikiBase + it.page)
                             }
                         }
                     },

@@ -24,10 +24,16 @@ class KnownException(val reason: Reason) : Exception("${reason::class.simpleName
 
         object NoVirtualDisplay : Reason(R.string.error_no_virtual_display)
         object NoScreenshotReceived : Reason(R.string.error_no_screenshot_received)
+        object GestureNotCompleted : Reason(R.string.error_gesture_not_completed)
         object ScreenCaptureStopped : Reason(R.string.error_screen_capture_stopped)
         object ShizukuNotRunning : Reason(R.string.error_shizuku_not_running)
         object ShizukuConnectionLost : Reason(R.string.error_shizuku_connection_lost)
 
         fun msg(context: Context): String = context.getString(resId, *args)
     }
+}
+
+/** Required input must not silently proceed to the next card or gesture. */
+internal fun requireGesture(completed: Boolean) {
+    if (!completed) throw KnownException(KnownException.Reason.GestureNotCompleted)
 }

@@ -7,33 +7,13 @@ string — add and edit them there, in the source tree. `values/strings.xml` is 
 The translated `values-*/localized.xml` files can be edited in-repo as well as on POEditor;
 see the sync below. The `MissingTranslation` lint errors are the expected steady state.
 
-## The POEditor sync
+## Personal Order localization
 
-**Repo to POEditor (automatic).** When a push to `master` changes a `values-*/localized.xml`,
-`.github/workflows/upload-translations.yml` resets the **`translations`** branch to `master` and
-uploads each `<string>` whose translation differs from POEditor's, marked as fuzzy so translators
-review it there. It skips `<string-array>` entries and strings that aren't POEditor terms yet, so
-change those on POEditor instead.
-
-The upload also replaces POEditor edits that aren't on `master` yet, and the reset drops an
-export still waiting on `translations`. So before merging a change to a translated file, export
-the POEditor edits and merge that export into `master`.
-
-**New source strings (automatic).** POEditor imports new and changed English strings from the
-repo by itself.
-
-**POEditor to repo (manual).** Only the GitHub user **reconman** can trigger an export of the
-translations on the POEditor website. It lands on the `translations` branch, never on `master`
-directly.
-
-1. Make sure `translations` matches `master` first, so the export cannot revert unrelated
-   changes: `git fetch origin && git push --force origin origin/master:translations`. Running
-   the upload workflow would reset it too, but would also replace the POEditor edits the export
-   is meant to bring in.
-2. Trigger the export on the POEditor website.
-3. **Review every export for lost translations before merging** — the export is lossy in
-   practice. Pay particular attention to `<string-array>` entries, which are the most
-   frequent casualty.
+Edit the English source and any corresponding Japanese resource file together.
+The fork does not synchronize translations to upstream POEditor, reset a translations
+branch, or publish its changes to external translation services. Upstream translation
+history remains in the fork ancestry. Intentional missing translations may use the
+standard Android English fallback. Do not silently misrepresent a missing locale.
 
 ## Default support images carry translated names
 

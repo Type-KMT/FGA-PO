@@ -6,6 +6,7 @@ import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.models.NPUsage
 import io.github.fate_grand_automata.scripts.models.ParsedCard
 import io.github.fate_grand_automata.scripts.models.Skill
+import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.lib_automata.dagger.ScriptScope
@@ -34,6 +35,7 @@ class Battle @Inject constructor(
     }
 
     fun resetState() {
+        servantTracker.abandonNpTransformation()
         // Don't increment no. of runs if we're just clicking on quest again and again
         // This can happen due to lags introduced during some events
         if (state.stage != -1) {
@@ -56,19 +58,29 @@ class Battle @Inject constructor(
 
     fun isIdle() = images[Images.BattleScreen] in locations.battle.screenCheckRegion
 
-    fun clickAttack(): List<ParsedCard> {
+    fun clickAttack(
+        strictOwner: Boolean = false,
+        strictColors: Boolean = false,
+        aokoQbOwner: TeamSlot? = null,
+    ): List<ParsedCard> {
+        openAttack()
+        return card.readCommandCards(strictOwner, strictColors, aokoQbOwner)
+    }
+
+    private fun openAttack(): Boolean {
         locations.battle.attackClick.click()
 
         // Wait for Attack button to disappear
-        locations.battle.screenCheckRegion.waitVanish(images[Images.BattleScreen], 5.seconds)
+        val attackOpened = locations.battle.screenCheckRegion.waitVanish(images[Images.BattleScreen], 5.seconds)
 
         prefs.waitBeforeCards.wait()
-
-        return card.readCommandCards()
+        return attackOpened
     }
 
     fun performBattle() {
         prefs.waitBeforeTurn.wait()
+        // Refresh the marked member first, before next-turn skills and ordinary replacement checks.
+        servantTracker.resolvePendingNpTransformation()
 
         onTurnStarted()
 
@@ -76,14 +88,27 @@ class Battle @Inject constructor(
             battleConfig.raidTurnDelaySeconds.seconds.wait()
         }
 
-        servantTracker.beginTurn()
+        servantTracker.beginTurn(state.stage, state.turn)
 
         val npUsage = autoSkill.execute(state.stage, state.turn)
         skillSpam.spamSkills()
+        servantTracker.prepareNpTransformation(npUsage)
 
-        val cards = clickAttack()
-            .takeUnless { shouldShuffle(it, npUsage) }
-            ?: shuffleCards()
+        if (npUsage.npTransformOwner != null) {
+            // No automatic shuffle or another Attack can intervene after the recorded roster.
+            val attackOpened = openAttack()
+            card.clickTransformingAttack(npUsage, attackOpened)
+            0.5.seconds.wait()
+            return
+        }
+
+        val cards = if (npUsage.strictCards != null) {
+            clickAttack(strictOwner = npUsage.strictCards.owner != null, strictColors = true)
+        } else {
+            val ownerCheck = npUsage.servantColors != null
+            clickAttack(strictOwner = ownerCheck).takeUnless { shouldShuffle(it, npUsage) }
+                ?: shuffleCards(strictOwner = ownerCheck)
+        }
 
         card.clickCommandCards(cards, npUsage)
 
@@ -108,13 +133,13 @@ class Battle @Inject constructor(
         )
     }
 
-    private fun shuffleCards(): List<ParsedCard> {
+    private fun shuffleCards(strictOwner: Boolean = false): List<ParsedCard> {
         locations.attack.backClick.click()
 
         caster.castMasterSkill(Skill.Master.C)
         state.shuffled = true
 
-        return clickAttack()
+        return clickAttack(strictOwner = strictOwner)
     }
 
     private fun onTurnStarted() = useSameSnapIn {

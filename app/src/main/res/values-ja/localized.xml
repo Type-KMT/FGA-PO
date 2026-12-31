@@ -24,6 +24,7 @@
     <string name="battle_config_list_export_all">"すべてエクスポートする"</string>
     <string name="battle_config_list_export_failed">"%d 個の設定がエクスポートできませんでした"</string>
     <string name="battle_config_list_import">"インポート"</string>
+    <string name="battle_config_list_import_batch_failed">"取り込めませんでした。ファイルを開けることと、周回設定（.fga）であることを確認してください。"</string>
     <string name="battle_config_list_import_failed">"%d 個の設定がインポートできませんでした"</string>
     <string name="battle_config_list_new">"新しい設定"</string>
     <string name="battle_config_list_no_items">"未設定"</string>
@@ -99,6 +100,7 @@
     <string name="error_no_suitable_target_ce_found">"強化対象にできる概念礼装が見つかりませんでした"</string>
     <string name="error_no_virtual_display">"画面キャプチャを開始できませんでした。FGAを再起動し、画面キャプチャの権限をもう一度許可してください。"</string>
     <string name="error_screen_capture_stopped">"画面キャプチャが停止されました。システムや他のアプリが画面キャプチャを引き継いだ場合や、ディスプレイが変更された場合に発生します。FGAを再起動し、画面キャプチャの権限をもう一度許可してください。"</string>
+    <string name="error_gesture_not_completed">入力の完了を確認できなかったため、再送せずに停止しました。ゲーム画面と入力サービスの状態を確認してから再開してください。</string>
     <string name="error_shizuku_connection_lost">"FGAとShizukuサービスの接続が切れました。
 
 Shizukuアプリでサービスを再起動してから、もう一度お試しください。"</string>
@@ -448,6 +450,8 @@ Shizukuアプリでサービスを開始してください。
     <string name="root_failed">"ルート権限の取得に失敗"</string>
     <string name="save">"保存"</string>
     <string name="screen_turned_off">"画面がオフになったため一時停止しました"</string>
+    <string name="runner_start_screen_unavailable">"開始しませんでした。画面を点灯し、対応している向きに戻してから、もう一度再生ボタンを押してください。"</string>
+    <string name="runner_start_interrupted_by_screen_off">"開始準備中に画面が消灯したため、中止しました。開始するには、もう一度再生ボタンを押してください。"</string>
     <string name="script_battle_screen">"目的のクエストが右上にあるクエスト一覧、またはそのサポート選択画面"</string>
     <string name="script_exited">"動作終了しました"</string>
     <string name="script_friend_point_summon">"フレンドポイント召喚"</string>
@@ -688,4 +692,70 @@ Shizukuアプリでサービスを開始してください。
     <string name="update_download_success">"ダウンロード成功。5秒後に再起動します。"</string>
     <string name="wait_ap_regen_toast_message">"AP回復を待っています。 %d 分後に再確認します。"</string>
     <string name="withdraw_disabled">"すべてのサーヴァントが撃破され、動作停止しました。"</string>
+
+    <!-- FGA-PO: strict face-card order -->
+    <string name="fga_po_strict_order">カード順の厳密指定</string>
+    <string name="fga_po_normal_priority">通常のカード優先順位</string>
+    <string name="fga_po_strict_help">通常カードを3枚選びます。通常の優先順位・宝具・宝具前のカードは使用しません。対象を指定しない場合は所有者の識別を必須としません。指定カードをすべて識別できない場合は、代わりのカードを選ばず停止します。</string>
+    <string name="fga_po_strict_owner">対象サーヴァント（編成時の位置1〜6。オーダーチェンジ後も追跡）</string>
+    <string name="fga_po_strict_any_owner">指定なし</string>
+    <string name="fga_po_strict_undo">1枚戻す</string>
+    <string name="fga_po_strict_command_preview">コマンド：%1$s</string>
+    <string name="fga_po_strict_failure">厳密指定に失敗しました：%1$s。指定したカードをすべて識別できませんでした。代わりのカードは選択していません。</string>
+    <string name="fga_po_strict_requires_accessibility">変身宝具・カード順の厳密指定・サーヴァント別カード色優先には、画面キャプチャ（MediaProjection）とユーザー補助が必要です。実行前に「Root権限でスクリーンショットを撮影する」と「Shizukuを使用」をオフにしてください。設定変更後はサービスを再開始してください。</string>
+    <string name="po_theme_title">アプリのテーマ</string>
+    <string name="po_theme_system">システム設定に従う</string>
+    <string name="po_theme_light">ライト</string>
+    <string name="po_theme_dark">ダーク（本家配色）</string>
+    <string name="po_theme_oled">OLEDブラック</string>
+    <string name="fga_po_repair_title">無効なスキルコマンド</string>
+    <string name="fga_po_skill_parse_error">無効なスキルコマンド：%1$s</string>
+    <string name="fga_po_strict_syntax_help">厳密指定：&amp;qab は Quick → Arts → Buster。&amp;1qab は編成時1番のサーヴァントに限定します。カード色を3文字指定し、同じターンに宝具・宝具前のカードを指定しないでください。不足・識別不能なら停止します。</string>
+    <string name="fga_po_servant_color_help">サーヴァント別カード色優先：~1qab2abq は編成時1番をQ→A→B優先、2番をA→B→Q優先にします。Q/A/Bを各1回ずつ指定し、ターン末尾に置きます。4~1qab のように直前の宝具指定が可能です。対象限定・順序固定ではないため、通常のチェイン優先や代替カード選択も行われます。</string>
+    <string name="fga_po_servant_color_text_notice">サーヴァント別カード色優先はここに表示されます。優先順位の変更はテキストで編集します。</string>
+    <string name="fga_po_edit_command_text">スキルコマンドをテキストで編集</string>
+    <string name="fga_po_paste_draft">編集中の内容を貼り付けで置換</string>
+    <string name="fga_po_copy_saved">保存済みコマンドをコピー</string>
+    <string name="fga_po_clipboard_no_text">クリップボードにテキストがありません。</string>
+    <string name="fga_po_repair_command">無効なコマンドです。保存済みの内容を失わないよう、テキストで修正してください。</string>
+
+    <!-- FGA-PO: NP transformation -->
+    <string name="fga_po_np_transform_help">4^1 は前衛1番の宝具で、元編成1番のサーヴァントが変身する指定です。前衛2番・3番の宝具は5・6を使います。次のターンの &amp;1qab で同じサーヴァントのQ→A→Bを選びます。 青子の宝具→Q→変化しないBを選ぶには、4^1 の代わりに 4^1!qb を使います。</string>
+    <string name="fga_po_aoko_qb_unverified">カードは押していません。対象のQとB2枚、どちらのBに交換マークがあるかを確定できませんでした。配札と編成番号を確認してください。</string>
+    <string name="fga_po_np_unverified">変身宝具の対象（%1$s）を識別できず停止しました。元の編成番号と、宝具を使う前衛位置を確認してください。</string>
+
+    <string name="fga_po_aoko_np_entry">青子の変身宝具</string>
+    <string name="fga_po_aoko_np_edit">変身設定を編集</string>
+    <string name="fga_po_aoko_np_clear">変身を解除</string>
+    <string name="fga_po_aoko_np_chain_limit">変身宝具は単独で使います。宝具の選択を1つ以下にしてください。</string>
+    <string name="fga_po_aoko_np_field">現在の前衛</string>
+    <string name="fga_po_aoko_np_field_a11y">現在の前衛%1$d</string>
+    <string name="fga_po_aoko_np_owner">元の編成（戦闘開始時の青子）</string>
+    <string name="fga_po_aoko_np_owner_a11y">戦闘開始時の青子の位置%1$d</string>
+    <string name="fga_po_aoko_np_plain">変身のみ</string>
+    <string name="fga_po_aoko_np_plain_help">カードは通常の優先順位で選びます。このウェーブの他の宝具リピートは「なし」にしてください。</string>
+    <string name="fga_po_aoko_np_qb">変身＋QB</string>
+    <string name="fga_po_aoko_np_qb_help">宝具 → 青子のQ → 変化しないB。青子のQとB2枚が必要。Bの交換マークが1枚と確認できない時は選択前に停止。</string>
+    <string name="fga_po_aoko_np_choose_field">前衛を選んでください</string>
+    <string name="fga_po_aoko_np_change_field">宝具の位置　前衛%1$d → %2$d</string>
+    <string name="fga_po_aoko_np_change_count">宝具前　%1$d枚 → 0枚</string>
+    <string name="fga_po_aoko_np_apply">適用</string>
+    <string name="fga_po_aoko_np_apply_change">宝具を変更して適用</string>
+    <string name="fga_po_aoko_np_apply_zero">0枚にして適用</string>
+    <string name="fga_po_aoko_np_preview">前衛%1$d・元編成%2$d　%3$s</string>
+    <string name="fga_po_aoko_np_active">前衛%1$d・元編成%2$d・%3$s　%4$s</string>
+
+    <!-- FGA-PO: paired local NP form portraits -->
+    <string name="fga_po_aoko_np_insertion_conflict">このターンにはすでに攻撃が指定されています。戻って別の挿入位置を選んでください。</string>
+    <string name="fga_po_editor_restore_failed">編集中の内容を復元できませんでした。以前に保存したコマンドは変更されていません。保存する前に編集画面の内容を確認してください。</string>
+    <string name="fga_po_command_diagnostic_detail">技術的な詳細</string>
+    <string name="fga_po_aoko_np_save_help">「適用」で攻撃画面に反映します。「次のターン」または「次のウェーブ」でコマンドに追加し、最後にメイン画面で「保存」を押してください。</string>
+    <string name="fga_po_skill_error_strict_mixed">カード順の厳密指定は、宝具や別の攻撃指定と組み合わせることはできません。</string>
+    <string name="fga_po_skill_error_transform_terminal">変身指定はターン末尾に置いてください。例：4^1 または 4^1!qb。</string>
+    <string name="fga_po_skill_error_transform_single">このターンの変身宝具は1つだけ指定し、別の攻撃指定と組み合わせないでください。</string>
+    <string name="fga_po_skill_error_qb_first">変身＋QBは宝具を先頭にする必要があります。宝具前のカード枚数を0にしてください。</string>
+    <string name="fga_po_skill_error_cards_before_np">宝具前に選択できるカードは0、1、2枚のいずれかです。</string>
+    <string name="fga_po_skill_error_servant_color_terminal">サーヴァント別カード色優先は最後の攻撃指定の直後に置いてください。</string>
+    <string name="fga_po_skill_error_duplicate_priority">サーヴァント別カード色優先を複数回指定しないでください。</string>
+    <string name="fga_po_skill_error_syntax">コマンドの書式と位置指定を確認してください。</string>
 </resources>

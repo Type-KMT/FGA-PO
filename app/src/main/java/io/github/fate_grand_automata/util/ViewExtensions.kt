@@ -6,6 +6,7 @@ import android.util.DisplayMetrics
 import android.view.WindowManager
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.view.ContextThemeWrapper
+import io.github.fate_grand_automata.prefs.core.AppThemeMode
 
 val overlayType: Int
     get() {
@@ -17,7 +18,14 @@ val overlayType: Int
         }
     }
 
-fun Context.dayNightThemed() = ContextThemeWrapper(this, androidx.appcompat.R.style.Theme_AppCompat_DayNight_Dialog)
+fun Context.dayNightThemed() = ContextThemeWrapper(
+    this,
+    when (appThemePreference.get()) {
+        AppThemeMode.System -> androidx.appcompat.R.style.Theme_AppCompat_DayNight_Dialog
+        AppThemeMode.Light -> androidx.appcompat.R.style.Theme_AppCompat_Light_Dialog
+        AppThemeMode.Dark, AppThemeMode.Oled -> androidx.appcompat.R.style.Theme_AppCompat_Dialog
+    },
+)
 
 fun showOverlayDialog(context: Context, builder: AlertDialog.Builder.() -> Unit): AlertDialog {
     val alertDialog = AlertDialog.Builder(context.dayNightThemed())

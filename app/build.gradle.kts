@@ -1,3 +1,5 @@
+import java.nio.file.Files
+
 plugins {
     alias(libs.plugins.android.application)
     id("kotlin-parcelize")
@@ -30,26 +32,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.fate_grand_automata"
+        applicationId = "io.github.typekmt.fga.po"
         minSdk = 24
         targetSdk = 36
-        versionCode = System.getenv("FGA_VERSION_CODE")?.toInt() ?: 1
-        versionName = System.getenv("FGA_VERSION_NAME") ?: System.getenv("FGA_VERSION_CODE") ?: "0.1.0"
-    }
-
-    signingConfigs {
-        getByName("debug") {
-            storeFile = file("fgadebug.keystore")
-            storePassword = "123abc"
-            keyAlias = "fgadebug"
-            keyPassword = "123abc"
-        }
-        create("release") {
-            storeFile = file("fgautomata.keystore")
-            storePassword = System.getenv("KEYSTORE_PASS")
-            keyAlias = "fgautomata"
-            keyPassword = System.getenv("KEYSTORE_PASS")
-        }
+        versionCode = System.getenv("FGA_PO_VERSION_CODE")?.toInt()?.also { require(it in 1..2_100_000_000) } ?: 1
+        versionName = System.getenv("FGA_PO_VERSION_NAME") ?: "0.1.0"
     }
 
     buildTypes {
@@ -63,7 +50,8 @@ android {
             // TODO test app extensively before enabling
             // isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            // Personal Order release builds must remain unsigned.
+            signingConfig = null
         }
         create("ci") {
             initWith(getByName("release"))
@@ -77,6 +65,40 @@ android {
             }
         }
     }
+    // Optional, local-only release inputs. No private art is stored in the checkout.
+    providers.gradleProperty("fgaPrivateSupportAssets").orNull?.let { path ->
+        require(System.getenv("CI") == null && System.getenv("GITHUB_ACTIONS") == null) {
+            "Private support images cannot be built in CI"
+        }
+        require(!gradle.startParameter.isBuildCacheEnabled) { "Use --no-build-cache for a private build" }
+        val root = File(path)
+        require(root.isAbsolute && root.isDirectory && root.canonicalFile == root) { "Expected a canonical asset root" }
+        require(!root.toPath().startsWith(rootProject.projectDir.canonicalFile.toPath())) {
+            "Private support images must be outside the checkout"
+        }
+        val seen = mutableSetOf<String>()
+        var pngCount = 0
+        root.walkTopDown().onFail { _, error -> throw error }.forEach { item ->
+            require(!Files.isSymbolicLink(item.toPath())) { "Symbolic links are not supported" }
+            if (item != root) {
+                val parts = item.relativeTo(root).invariantSeparatorsPath.split('/')
+                require(parts[0] == "Support" && (parts.size < 2 || parts[1] == "servant")) {
+                    "Expected Support/servant/<key>/po2_*.png only"
+                }
+                require(seen.add(parts.joinToString("/").lowercase())) { "Duplicate asset name" }
+                if (item.isDirectory) {
+                    require(parts.size <= 3)
+                } else {
+                    require(item.isFile && parts.size == 4 && parts.last().matches(Regex("po2_[A-Za-z0-9_.-]+[.]png")))
+                    require(!file("src/main/assets/${parts.joinToString("/")}").exists()) { "Stock asset collision" }
+                    pngCount++
+                }
+            }
+        }
+        require(pngCount > 0) { "Empty private asset overlay" }
+        sourceSets.getByName("release").assets.srcDir(root)
+    }
+
     lint {
         abortOnError = false
         disable += "MissingTranslation"
@@ -148,11 +170,10 @@ dependencies {
 
     implementation(libs.accompanist.permissions)
 
-    implementation(libs.google.android.play.update.ktx)
     implementation(libs.coil)
     implementation(libs.coil.gif)
 
-    implementation(libs.reorderable)
+    // Reorderable 3.1.0 is built from its patched sources; see docs/REORDERABLE.md.
 
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)

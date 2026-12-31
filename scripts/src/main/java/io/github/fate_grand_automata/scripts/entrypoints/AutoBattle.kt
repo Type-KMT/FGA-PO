@@ -6,6 +6,8 @@ import io.github.fate_grand_automata.scripts.ScriptNotify
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.MaterialEnum
+import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
+import io.github.fate_grand_automata.scripts.models.CommandCard
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.modules.Battle
@@ -19,6 +21,7 @@ import io.github.fate_grand_automata.scripts.modules.ServantTracker
 import io.github.fate_grand_automata.scripts.modules.Support
 import io.github.fate_grand_automata.scripts.modules.Withdraw
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
+import io.github.lib_automata.Clicker
 import io.github.lib_automata.EntryPoint
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.Match
@@ -26,7 +29,9 @@ import io.github.lib_automata.ScriptAbortException
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * Checks if Support Selection menu is up
@@ -43,6 +48,7 @@ fun IFgoAutomataApi.isInventoryFull() = images[Images.InventoryFull] in location
 class AutoBattle @Inject constructor(
     exitManager: ExitManager,
     api: IFgoAutomataApi,
+    private val clicker: Clicker,
     private val state: BattleState,
     private val battle: Battle,
     private val support: Support,
@@ -54,6 +60,7 @@ class AutoBattle @Inject constructor(
     private val matTracker: MaterialsTracker,
     private val ceDropsTracker: CEDropsTracker,
     private val servantTracker: ServantTracker,
+    private val skillCommand: AutoSkillCommand,
 ) : EntryPoint(exitManager),
     IFgoAutomataApi by api {
     sealed class ExitReason(val cause: Exception? = null) {
@@ -71,6 +78,11 @@ class AutoBattle @Inject constructor(
         data object SupportSelectionPreferredNotSet : ExitReason()
         class SkillCommandParseError(cause: Exception) : ExitReason(cause)
         class CardPriorityParseError(val msg: String) : ExitReason()
+        class StrictCardSelectionFailed(val order: String) : ExitReason()
+        data object StrictCardRequiresAccessibility : ExitReason()
+        object AokoNpFollowUpUnverified : ExitReason()
+
+        class NpTransformationUnverified(val expected: String) : ExitReason()
         data object Paused : ExitReason()
         data object StopAfterThisRun : ExitReason()
         data object OutOfCommandSpells : ExitReason()
@@ -85,8 +97,18 @@ class AutoBattle @Inject constructor(
     // for tracking whether the story skip button could be visible in the current screen
     private var storySkipPossible = true
 
-    // for tracking whether to check for servant death and wave transition animations
-    private var isInBattle = false
+    private val betterFgo by lazy { prefs.gameServer.betterFgo }
+    internal val skip by lazy {
+        AnimationSkip(
+            enabled = betterFgo && !prefs.useShizuku && !prefs.useRootForScreenshots,
+            pause = { it.wait(applyMultiplier = false) },
+        )
+    }
+
+    internal fun leaveBattle() {
+        skip.leaveBattle()
+        servantTracker.abandonNpTransformation()
+    }
 
     private var canScreenshotBondCE = false
 
@@ -94,6 +116,11 @@ class AutoBattle @Inject constructor(
 
     override fun script(): Nothing {
         try {
+            if (skillCommand.usesPersonalCardSelection &&
+                (prefs.useRootForScreenshots || prefs.useShizuku)
+            ) {
+                throw BattleExitException(ExitReason.StrictCardRequiresAccessibility)
+            }
             loop()
         } catch (e: BattleExitException) {
             throw ExitException(e.reason, makeExitState())
@@ -165,15 +192,16 @@ class AutoBattle @Inject constructor(
     private fun loop(): Nothing {
         // a map of validators and associated actions
         // if the validator function evaluates to true, the associated action function is called
-        val screens: Map<() -> Boolean, () -> Unit> = mapOf(
+        val deathScreen = ::isDeathAnimation
+        val idleScreen = battle::isIdle
+        lateinit var screens: Map<() -> Boolean, () -> Unit>
+        screens = mapOf(
             { connectionRetry.needsToRetry() } to { connectionRetry.retry() },
-            { battle.isIdle() } to {
+            idleScreen to {
                 storySkipPossible = false
-                isInBattle = true
-                battle.performBattle()
+                performTurn(screens.keys)
             },
             { isInMenu() } to { menu() },
-            { isStartingNp() } to { skipNp() },
             { isInBondScreen() } to { handleBondScreen() },
             { isInResult() } to { result() },
             { isInDropsScreen() } to { dropScreen() },
@@ -182,30 +210,109 @@ class AutoBattle @Inject constructor(
             { isRepeatScreen() } to { repeatQuest() },
             { isInOrdealCallOutOfPodsScreen() } to { ordealCallOutOfPods() },
             { isInInterludeEndScreen() } to { locations.interludeCloseClick.click() },
-            { withdraw.needsToWithdraw() } to { withdraw.withdraw() },
+            { withdraw.needsToWithdraw() } to {
+                leaveBattle()
+                withdraw.withdraw()
+            },
             { needsToStorySkip() } to { skipStory() },
             { isFriendRequestScreen() } to { skipFriendRequestScreen() },
             { isBond10CEReward() } to { bond10CEReward() },
             { isCeRewardDetails() } to { ceRewardDetails() },
-            { isDeathAnimation() } to { locations.battle.battleSafeMiddleOfScreenClick.click() },
+            deathScreen to {
+                if (!servantTracker.awaitingNp) locations.battle.battleSafeMiddleOfScreenClick.click()
+            },
             { isRankUp() } to { locations.middleOfScreenClick.click() },
-            { isBetweenWaves() } to { locations.battle.battleSafeMiddleOfScreenClick.click() },
+            ::shouldSkipBetweenWaves to { locations.battle.battleSafeMiddleOfScreenClick.click() },
         )
 
-        // Loop through SCREENS until a Validator returns true
         while (true) {
-            val actor = useSameSnapIn {
-                screens
-                    .asSequence()
-                    .filter { (validator, _) -> validator() }
-                    .map { (_, actor) -> actor }
-                    .firstOrNull()
+            runCycle(screens) { matched, confirmedTurn ->
+                if (matched === idleScreen) skip.enterBattle(confirmedTurn)
+                if (matched === deathScreen &&
+                    servantTracker.needsNpDepartureCheck
+                ) {
+                    servantTracker.notePossibleNpDeparture()
+                }
             }
-
-            actor?.invoke()
-
-            0.5.seconds.wait()
         }
+    }
+
+    internal fun performTurn(screens: Set<() -> Boolean>, clock: TimeSource = TimeSource.Monotonic) {
+        val epoch = exitManager.pauseEpoch
+        battle.performBattle()
+        if (!skip.scanning || servantTracker.awaitingNp) return
+
+        // Replace the fade pair for this turn, including after cancellation or timeout.
+        skip.consumeTurn()
+        val start = clock.markNow()
+        fun active() = exitManager.mayTapNow && exitManager.pauseEpoch == epoch &&
+            !servantTracker.awaitingNp && start.elapsedNow() < 15.seconds
+
+        var departed = false
+        while (active()) {
+            val cardsVisible = useFreshSnapIn {
+                if (screens.any { it() }) return@useFreshSnapIn null
+                CommandCard.Face.list.any { card ->
+                    val region = locations.attack.typeRegion(card)
+                    images[Images.Buster] in region || images[Images.Arts] in region || images[Images.Quick] in region
+                }
+            } ?: return
+            if (cardsVisible) {
+                if (departed) return
+            } else {
+                departed = true
+                if (!active() || !clicker.tap(locations.battle.battleSafeMiddleOfScreenClick, epoch)) return
+            }
+            100.milliseconds.wait(applyMultiplier = false)
+        }
+    }
+
+    internal fun runCycle(
+        screens: Map<() -> Boolean, () -> Unit>,
+        onMatched: (() -> Boolean, Boolean) -> Unit = { _, _ -> },
+    ) {
+        val epoch = exitManager.pauseEpoch
+        servantTracker.checkNpTransformationTimeout()
+        var fade: Fade? = null
+        var fresh = false
+        fun inspect(): (() -> Unit)? {
+            val matched = screens.entries.firstOrNull { it.key() }
+            if (matched != null) {
+                val confirmed = !skip.enabled ||
+                    (fresh && exitManager.pauseEpoch == epoch && exitManager.mayTapNow)
+                onMatched(matched.key, confirmed)
+                return matched.value
+            }
+            if (fresh && !servantTracker.awaitingNp && skip.scanning) fade = detectFade()
+            return null
+        }
+
+        // A confirmed battle turn may reset the optional stroke budget. Preserve the normal
+        // actor path even when a fresh frame is unavailable, but do not rearm on that evidence.
+        val freshActor = if (skip.enabled) {
+            useFreshSnapIn {
+                fresh = true
+                inspect()
+            }
+        } else {
+            null
+        }
+        val actor = if (fresh) freshActor else useSameSnapIn { inspect() }
+        if (actor != null) {
+            skip.interrupt()
+            actor()
+        } else {
+            val blocked = { servantTracker.awaitingNp || exitManager.pauseEpoch != epoch || !exitManager.mayTapNow }
+            val refresh = {
+                useFreshSnapIn {
+                    // Inspect only; the normal loop owns actions and NP tracking on a known screen.
+                    if (screens.keys.any { it() }) null else detectFade()
+                }
+            }
+            val tap = { clicker.tap(locations.battle.battleSafeMiddleOfScreenClick, epoch) }
+            if (skip.poll(fade, blocked, refresh, tap)) return
+        }
+        0.5.seconds.wait()
     }
 
     /**
@@ -217,6 +324,7 @@ class AutoBattle @Inject constructor(
      * Resets the battle state, clicks on the quest and refills the AP if needed.
      */
     private fun menu() {
+        leaveBattle()
         // In case the repeat loop breaks and we end up in menu (like withdrawing from quests)
         isContinuing = false
 
@@ -289,7 +397,7 @@ class AutoBattle @Inject constructor(
 
     private fun isCeRewardDetails() = images[Images.CEDetails] in locations.resultCeRewardDetailsRegion
 
-    private fun isDeathAnimation() = isInBattle && FieldSlot.list
+    private fun isDeathAnimation() = skip.inBattle && FieldSlot.list
         .map { locations.battle.servantPresentRegion(it) }
         .count { it.exists(images[Images.ServantExist], similarity = 0.70) } in 1..2
 
@@ -310,7 +418,7 @@ class AutoBattle @Inject constructor(
      * Clicks through the reward screens.
      */
     private fun result() {
-        isInBattle = false
+        leaveBattle()
         locations.resultClick.click(
             times = if (prefs.screenshotBond) 5 else 15,
         )
@@ -320,6 +428,7 @@ class AutoBattle @Inject constructor(
     private fun isInDropsScreen() = images[Images.MatRewards] in locations.resultMatRewardsRegion
 
     private fun dropScreen() {
+        leaveBattle()
         canScreenshotBondCE = false
 
         ceDropsTracker.lookForCEDrops()
@@ -355,6 +464,7 @@ class AutoBattle @Inject constructor(
     private fun isRepeatScreen() = findRepeatButton() != null
 
     private fun repeatQuest() {
+        leaveBattle()
         // Needed to show we don't need to enter the "StartQuest" function
         isContinuing = true
         storySkipPossible = false
@@ -391,6 +501,7 @@ class AutoBattle @Inject constructor(
      * Handles the quest rewards screen.
      */
     private fun questReward() {
+        leaveBattle()
         if (prefs.stopOnFirstClearRewards) {
             // Count the current run
             state.nextRun()
@@ -403,6 +514,7 @@ class AutoBattle @Inject constructor(
 
     // Selections Support option
     private fun support() {
+        leaveBattle()
         canScreenshotBondCE = false
 
         support.selectSupport()
@@ -414,8 +526,9 @@ class AutoBattle @Inject constructor(
             // Wait timer till battle starts.
             // Uses less battery to wait than to search for images for a few seconds.
             // Adjust according to device.
-            5.seconds.wait()
+            if (!skip.enabled) 5.seconds.wait()
         }
+        skip.startQuest(isContinuing)
     }
 
     /**
@@ -430,23 +543,26 @@ class AutoBattle @Inject constructor(
         locations.menuStorySkipYesClick.click()
     }
 
-    /**
-     * Checks if BetterFGO is running and an NP is starting.
-     */
-    private fun isStartingNp() = prefs.gameServer.betterFgo && locations.npStartedRegion.isWhite()
-
-    /**
-     * Black screen probably means we're between waves.
-     */
-    private fun isBetweenWaves() = isInBattle && locations.npStartedRegion.isBlack()
-
-    /**
-     * Taps in the center a few times to trigger NP skip in BetterFGO.
-     */
-    private fun skipNp() {
-        0.6.seconds.wait()
-        locations.battle.battleSafeMiddleOfScreenClick.click(10)
+    private fun detectFade(): Fade? {
+        val fade = skip.detect(
+            locations.fadeSamples,
+            { it.matchesTone(white = false) },
+            { it.matchesTone(white = true) },
+        )
+        if (fade == Fade.BLACK) {
+            // A black loading screen (even one with no indicator) is indistinguishable by
+            // darkness alone. Only act if the battle menu remains visible on the same frame.
+            if (!locations.loadingIndicatorRegion.matchesTone(white = false)) return null
+            val menu = locations.battle.master.battleMenuRegion
+            if (menu.matchesTone(white = false) || images[Images.BattleMenu] !in menu) return null
+        }
+        return fade
     }
+
+    // Preserve ordinary FGA's between-wave input without reviving an unverified BetterFGO
+    // path for screenshot sources that cannot provide fresh frames or optional strokes.
+    internal fun shouldSkipBetweenWaves() =
+        !betterFgo && !servantTracker.awaitingNp && skip.inBattle && locations.npStartedRegion.isBlack()
 
     private fun isRankUp() = images[Images.RankUp] in locations.rankUpRegion
 
@@ -455,12 +571,12 @@ class AutoBattle @Inject constructor(
      * 1. The configured party is selected if it is set in the selected AutoSkill config
      * 2. The story is skipped if [IPreferences.storySkip] is activated
      */
-    private fun startQuest() {
+    internal fun startQuest() {
         partySelection.selectParty()
 
         locations.menuStartQuestClick.click()
 
-        2.seconds.wait()
+        2.seconds.wait(applyMultiplier = !skip.enabled)
 
         storySkipPossible = true
     }

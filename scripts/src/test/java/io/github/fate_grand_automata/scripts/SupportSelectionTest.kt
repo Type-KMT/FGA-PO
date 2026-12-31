@@ -19,8 +19,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SupportSelectionTest {
-    private val commonPrefs = object : ISupportPreferencesCommon {
-        override val maxUpdates = 3
+    private class CommonPrefs(override val maxUpdates: Int) : ISupportPreferencesCommon {
         override val mlbSimilarity = 0.85
         override val swipesPerUpdate = 5
     }
@@ -36,6 +35,7 @@ class SupportSelectionTest {
         alsoCheckAll: Boolean = false,
         supportClass: SupportClass = SupportClass.None,
         needToRetry: Boolean = false,
+        maxUpdates: Int = 3,
     ): Boolean {
         val screen = FakeSupportScreen()
         val supportPrefs = mockk<ISupportPreferences>()
@@ -49,7 +49,7 @@ class SupportSelectionTest {
 
         val loop = SupportSelectionLoop(
             screen,
-            commonPrefs,
+            CommonPrefs(maxUpdates),
             SupportScreenRefresher(screen, messages, connectionRetry, classPicker),
             classPicker,
         )
@@ -62,6 +62,63 @@ class SupportSelectionTest {
         return loop.select(provider).also {
             verify(screen)
         }
+    }
+
+    @Test
+    fun `early refresh with a zero limit falls back without refreshing`() {
+        assertFalse(
+            testSupportSelection(
+                setup = {
+                    it.state = FakeSupportScreen.State.SomeSupports
+                    it.onRefresh = { error("Refresh was disabled") }
+                },
+                verify = { assertThat(it.refreshCount).isEqualTo(0) },
+                supportProvider = { SupportSelectionResult.EarlyRefresh },
+                maxUpdates = 0,
+            ),
+        )
+    }
+
+    @Test
+    fun `early refresh respects the limit across class and All lists`() {
+        val visited = mutableListOf<SupportClass>()
+        assertFalse(
+            testSupportSelection(
+                setup = {
+                    it.state = FakeSupportScreen.State.SomeSupports
+                    it.onRefresh = { s ->
+                        check(s.refreshCount <= 3) { "Max Updates exceeded" }
+                    }
+                },
+                verify = { assertThat(it.refreshCount).isEqualTo(3) },
+                supportProvider = {
+                    visited += it.selectedClass
+                    SupportSelectionResult.EarlyRefresh
+                },
+                alsoCheckAll = true,
+                supportClass = SupportClass.Caster,
+            ),
+        )
+        assertThat(visited).isEqualTo(List(4) { listOf(SupportClass.Caster, SupportClass.All) }.flatten())
+    }
+
+    @Test
+    fun `early refresh below limit can still find a support`() {
+        assertTrue(
+            testSupportSelection(
+                setup = {
+                    it.state = FakeSupportScreen.State.SomeSupports
+                    it.onRefresh = { s -> check(s.refreshCount == 1) }
+                },
+                verify = {
+                    assertThat(it.refreshCount).isEqualTo(1)
+                    assertThat(it.scrollOffset).isEqualTo(0)
+                },
+                supportProvider = {
+                    if (it.refreshCount == 0) SupportSelectionResult.EarlyRefresh else SupportSelectionResult.Done
+                },
+            ),
+        )
     }
 
     @Test

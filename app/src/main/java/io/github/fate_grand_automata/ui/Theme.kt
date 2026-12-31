@@ -14,12 +14,18 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import io.github.fate_grand_automata.prefs.core.AppThemeMode
+import io.github.fate_grand_automata.ui.prefs.remember
+import io.github.fate_grand_automata.util.appThemePreference
 
 val md_theme_light_primary = Color(0xFF006495)
 val md_theme_light_onPrimary = Color(0xFFFFFFFF)
@@ -156,6 +162,30 @@ private val DarkColors = darkColorScheme(
     scrim = md_theme_dark_scrim,
 )
 
+// Only surface roles change: foregrounds, semantic colors and accents stay upstream.
+private val OledColors = DarkColors.copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceDim = Color.Black,
+    surfaceBright = Color(0xFF282828),
+    surfaceVariant = Color(0xFF181818),
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color(0xFF101010),
+    surfaceContainer = Color(0xFF181818),
+    surfaceContainerHigh = Color(0xFF202020),
+    surfaceContainerHighest = Color(0xFF282828),
+    surfaceTint = Color.Black,
+)
+
+internal fun fgaColorScheme(mode: AppThemeMode, systemDark: Boolean, overlayControls: Boolean = false) = when {
+    mode == AppThemeMode.Oled -> OledColors
+
+    // The floating play button uses a dark surface and white icons even on light systems.
+    overlayControls || mode == AppThemeMode.Dark || (mode == AppThemeMode.System && systemDark) -> DarkColors
+
+    else -> LightColors
+}
+
 @Composable
 fun FGACardColors() = CardDefaults.cardColors(
     containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -194,15 +224,17 @@ fun FGASliderColors() = SliderDefaults.colors(
 
 @Composable
 fun FGATheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    overlayControls: Boolean = false,
     background: Color = Color.Unspecified,
     content: @Composable () -> Unit,
 ) {
-    val colors = if (darkTheme) {
-        DarkColors
+    val mode = if (LocalInspectionMode.current) {
+        AppThemeMode.System
     } else {
-        LightColors
+        val preference by LocalContext.current.appThemePreference.remember()
+        preference
     }
+    val colors = fgaColorScheme(mode, isSystemInDarkTheme(), overlayControls)
 
     MaterialTheme(
         colorScheme = colors,

@@ -1,15 +1,19 @@
-# Fate/Grand Automata
+# Fate/Grand Automata: Personal Order
 
-[![CI](https://github.com/Fate-Grand-Automata/FGA/actions/workflows/ci.yml/badge.svg)](https://github.com/Fate-Grand-Automata/FGA/actions/workflows/ci.yml)
+**FGA: Personal Order** (FGA-PO) is a personal fork of [Fate/Grand Automata](https://github.com/Fate-Grand-Automata/FGA). It retains the upstream MIT license and credits. It is not an official FGO application.
+
+Release application ID: `io.github.typekmt.fga.po`. No initial signed release is implied by the source code or a successful build. The maintainer signs and distributes only after separate approval. [Maintenance and coexistence guide](docs/MAINTENANCE.md).
+
+[Upstream project CI](https://github.com/Fate-Grand-Automata/FGA/actions/workflows/ci.yml) (not Personal Order validation evidence).
 
 [![Discord Banner 2](https://discordapp.com/api/guilds/1117873862500163684/widget.png?style=banner2)](https://tinyurl.com/2z2d6wuz)
 
 Auto-battle app for FGO (Android 7 or later, no need for root on phones).
 
-Download from our [website](https://fate-grand-automata.github.io)
+See the [upstream website](https://fate-grand-automata.github.io) for the original FGA. Personal Order distribution is separate; no APK is published automatically.
 
 This is a **Kotlin** port of [FGO-Lua][FGOLua] as an Android app with UI for configuration and without a time-limit on use.  
-It doesn't tamper with the game in anyway and works by looking at the screen and tapping things just like a normal user would do.  
+The standard path works from screen images and Accessibility gestures; Personal Order adds no game-process, traffic-interception or detection-bypass capabilities. Automation can still violate service rules or incur account sanctions; no guarantee is made.
 It's not made to do the story for you, but to automate the mundane farming.
 
 Having Trouble? See the [Troubleshooting Guide](https://github.com/Fate-Grand-Automata/FGA/wiki/Troubleshooting) first.
@@ -20,7 +24,7 @@ Having Trouble? See the [Troubleshooting Guide](https://github.com/Fate-Grand-Au
 
 ## How to Use?
 
-1. Install from the link given above and launch the app.
+1. Install only a separately approved Personal Order build with the expected application ID and signing certificate. Use a separate data folder when prompted.
 2. Click on `Start Service` and give all the permissions it asks for.
 3. Open FGO. Now, you can see a button with play icon on it floating on screen.
 4. Go to the node you want to farm.
@@ -60,4 +64,4 @@ If you want to contribute, read the [Contribution Guide](CONTRIBUTING.md).
 
 Code/doc contributions are surely welcome!
 
-Translations should be edited via https://poeditor.com/join/project/67PXOyBGI0
+The upstream project maintains its own POEditor translations. Personal Order changes are kept in local resource files; do not upload them to the upstream service.

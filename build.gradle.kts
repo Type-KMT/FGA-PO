@@ -18,7 +18,8 @@ spotless {
     val ktlintVersion = libs.versions.ktlint.version.get()
     kotlin {
         target("**/*.kt")
-        targetExclude("**/build/**")
+        // Preserve the exact third-party sources; verify their provenance separately.
+        targetExclude("**/build/**", "app/src/main/kotlin/sh/calvin/reorderable/*.kt")
         ktlint(ktlintVersion)
     }
     kotlinGradle {

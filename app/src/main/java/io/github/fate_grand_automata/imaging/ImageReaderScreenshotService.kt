@@ -75,7 +75,14 @@ class ImageReaderScreenshotService(private val colorManager: ColorManager, priva
      */
     val isMirroring = mirror.start(imageReader.surface) { close() }
 
-    override fun takeScreenshot(): Pattern = synchronized(lock) {
+    // Image timestamps share a timebase within this reader; never compare to a wall clock.
+    private var latestTimestamp = 0L
+
+    override fun takeScreenshot(): Pattern = checkNotNull(capture(requireFresh = false))
+
+    override fun takeFreshScreenshot(): Pattern? = capture(requireFresh = true)
+
+    private fun capture(requireFresh: Boolean): Pattern? = synchronized(lock) {
         /*
          * The mirror can stop at any moment, e.g. the system revokes the projection or the
          * Shizuku service dies. [close] releases the Mats when that happens, and a released Mat
@@ -87,7 +94,10 @@ class ImageReaderScreenshotService(private val colorManager: ColorManager, priva
             throw KnownException(mirror.stoppedReason)
         }
 
-        screenshotIntoBuffer()
+        val timestamp = screenshotIntoBuffer()
+        val fresh = timestamp != null && timestamp > latestTimestamp
+        if (fresh) latestTimestamp = checkNotNull(timestamp)
+        if (requireFresh && !fresh) return@synchronized null
 
         if (colorManager.isColor) {
             Imgproc.cvtColor(bufferMat, colorMat, Imgproc.COLOR_RGBA2BGR)
@@ -100,16 +110,16 @@ class ImageReaderScreenshotService(private val colorManager: ColorManager, priva
         }
     }
 
-    private fun screenshotIntoBuffer() {
+    private fun screenshotIntoBuffer(): Long? {
         val image = imageReader.acquireLatestImage()
             ?: awaitFirstImage()
             /*
              * Nothing new since the last call, which just means the screen didn't change.
              * [bufferMat] still holds the previous frame.
              */
-            ?: return
+            ?: return null
 
-        image.use {
+        return image.use {
             val plane = it.planes[0]
             val buffer = plane.buffer
 
@@ -120,9 +130,9 @@ class ImageReaderScreenshotService(private val colorManager: ColorManager, priva
                 .use { tempMat ->
                     tempMat.copyTo(bufferMat)
                 }
+            hasFrame = true
+            it.timestamp
         }
-
-        hasFrame = true
     }
 
     /**

@@ -6,7 +6,6 @@ import io.github.fate_grand_automata.scripts.models.OrderChangeMember
 import io.github.fate_grand_automata.scripts.models.ServantTarget
 import io.github.fate_grand_automata.scripts.models.Skill
 import io.github.fate_grand_automata.scripts.models.skill2
-import io.github.fate_grand_automata.scripts.models.skill3
 import io.github.lib_automata.Location
 import io.github.lib_automata.Region
 import io.github.lib_automata.dagger.ScriptScope
@@ -40,17 +39,7 @@ class BattleScreenLocations @Inject constructor(
         ServantTarget.SpecialTarget.Choice3OptionC -> 670
     }?.let { x -> Location(x, 880) }?.xFromCenter()
 
-    fun locate(skill: Skill.Servant) = when (skill) {
-        Skill.Servant.A1 -> 148
-        Skill.Servant.A2 -> 324
-        Skill.Servant.A3 -> 500
-        Skill.Servant.B1 -> 784
-        Skill.Servant.B2 -> 960
-        Skill.Servant.B3 -> 1136
-        Skill.Servant.C1 -> 1418
-        Skill.Servant.C2 -> 1594
-        Skill.Servant.C3 -> 1770
-    }.let { x -> Location(x + if (isWide) 108 else 0, if (isWide) 1117 else 1158) }
+    fun locate(skill: Skill.Servant) = BattlePortraitLayout.skillButton(skill, isWide)
 
     fun locate(enemy: EnemyTarget) = when (enemy) {
         EnemyTarget.A -> 90
@@ -64,27 +53,9 @@ class BattleScreenLocations @Inject constructor(
         EnemyTarget.C -> Region(967, 0, 476, 220)
     } + Location(if (isWide) 150 else 0, 0)
 
-    val screenCheckRegion =
-        (
-            if (isWide) {
-                Region(-660, -210, 400, 175)
-            } else {
-                Region(-455, -181, 336, 116)
-            }
-            )
-            .xFromRight()
-            .yFromBottom()
-
-    fun servantPresentRegion(slot: FieldSlot) = slot.skill3().let {
-        val skill3Location = locate(it)
-
-        Region(
-            skill3Location.x + 35,
-            skill3Location.y + 67,
-            120,
-            120,
-        )
-    }
+    private val portraitLayout = BattlePortraitLayout(scriptArea)
+    val screenCheckRegion = portraitLayout.idle
+    fun servantPresentRegion(slot: FieldSlot) = portraitLayout.present(slot)
 
     val attackClick =
         (
@@ -104,11 +75,7 @@ class BattleScreenLocations @Inject constructor(
 
     fun servantOpenDetailsClick(slot: FieldSlot) = Location(locate(slot.skill2()).x, 810)
 
-    fun servantChangeCheckRegion(slot: FieldSlot) = slot.skill2().let {
-        val x = locate(it).x
-
-        Region(x + 20, 865, 40, 80)
-    }
+    fun servantChangeCheckRegion(slot: FieldSlot) = portraitLayout.portrait(slot)
 
     fun servantChangeSupportCheckRegion(slot: FieldSlot) = slot.skill2().let {
         val x = locate(it).x

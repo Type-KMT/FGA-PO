@@ -12,6 +12,9 @@ interface AutomataApi {
 
     fun <T> useSameSnapIn(block: () -> T): T
 
+    /** Like useSameSnapIn, but skip [block] entirely when no new source frame is available. */
+    fun <T> useFreshSnapIn(block: () -> T): T? = null
+
     fun <T> useColor(block: () -> T): T
 
     /**
@@ -46,6 +49,9 @@ interface AutomataApi {
     fun Region.isWhite(): Boolean
 
     fun Region.isBlack(): Boolean
+
+    /** Sample without drawing a debug outline into the next screenshot. */
+    fun Region.matchesTone(white: Boolean): Boolean
 
     /**
      * Reads the text in this region with OCR, after turning it into black text on white.

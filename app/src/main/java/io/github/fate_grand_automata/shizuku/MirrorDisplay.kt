@@ -120,7 +120,16 @@ class MirrorDisplay private constructor(private val onRelease: () -> Unit) {
                 .invoke(instance, Display.DEFAULT_DISPLAY)!!
         }
 
-        private fun surfaceControlMethod(name: String, vararg parameterTypes: Class<*>?): Method =
-            SurfaceControl::class.java.getMethod(name, *parameterTypes)
+        private fun surfaceControlMethod(name: String, vararg parameterTypes: Class<*>?): Method {
+            // Public since Q. On earlier releases, look up the same optional mirror API by name
+            // so an unavailable class follows the existing mirroring-failure path.
+            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                SurfaceControl::class.java
+            } else {
+                Class.forName("android.view.SurfaceControl")
+            }
+
+            return type.getMethod(name, *parameterTypes)
+        }
     }
 }

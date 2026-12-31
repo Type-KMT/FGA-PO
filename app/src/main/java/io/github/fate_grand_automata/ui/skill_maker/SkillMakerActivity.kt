@@ -6,19 +6,34 @@ import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.scripts.models.AutoSkillAction
+import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
 import io.github.fate_grand_automata.scripts.models.ServantTarget
 import io.github.fate_grand_automata.ui.FgaScreen
 import io.github.fate_grand_automata.ui.OnPause
 import io.github.fate_grand_automata.ui.PreventRtl
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
 import io.github.fate_grand_automata.ui.main.Route
+import io.github.fate_grand_automata.ui.skillCommandErrorText
 import io.github.fate_grand_automata.ui.skill_maker.special.SkillMakerChangeNpType2
 import io.github.fate_grand_automata.ui.skill_maker.special.SkillMakerChangeNpType3
 import io.github.fate_grand_automata.ui.skill_maker.special.SkillMakerChoice2
@@ -55,6 +70,34 @@ fun SkillMakerUI(vm: SkillMakerViewModel, exit: () -> Unit) {
         vm.saveState()
     }
 
+    var saveError by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+
+    if (vm.restoreWarning.value) {
+        AlertDialog(
+            onDismissRequest = vm::dismissRestoreWarning,
+            text = { Text(stringResource(R.string.fga_po_editor_restore_failed)) },
+            confirmButton = {
+                TextButton(onClick = vm::dismissRestoreWarning) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+        )
+    }
+
+    saveError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { saveError = null },
+            title = { Text(stringResource(R.string.fga_po_repair_title)) },
+            text = { Text(message, modifier = Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = {
+                TextButton(onClick = { saveError = null }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+        )
+    }
+
     val exitConfirmDialog = FgaDialog()
     exitConfirmDialog.build {
         title(stringResource(R.string.skill_maker_confirm_exit_title))
@@ -85,6 +128,8 @@ fun SkillMakerUI(vm: SkillMakerViewModel, exit: () -> Unit) {
 
     val (current, navigate) = vm.navigation
 
+    val attackNavigation = remember { SkillMakerAttackNavigation() }
+    val doubleTapTimeoutMs = LocalViewConfiguration.current.doubleTapTimeoutMillis
     val turn by vm.turn
     val wave by vm.wave
 
@@ -97,8 +142,9 @@ fun SkillMakerUI(vm: SkillMakerViewModel, exit: () -> Unit) {
                 SkillMakerAtk(
                     wave = wave,
                     turn = turn,
-                    onNextWave = { vm.nextWave(it) },
-                    onNextTurn = { vm.nextTurn(it) },
+                    canInsertTransformAttack = vm::canInsertTransformAttack,
+                    onNextWave = { attackNavigation.submit(vm, it, vm::nextWave) },
+                    onNextTurn = { attackNavigation.submit(vm, it, vm::nextTurn) },
                 )
             }
 
@@ -114,13 +160,20 @@ fun SkillMakerUI(vm: SkillMakerViewModel, exit: () -> Unit) {
                     vm = vm,
                     onCommandSpell = { vm.initCommandSpell() },
                     onMasterSkills = { navigate(SkillMakerNav.MasterSkills) },
-                    onAtk = { navigate(SkillMakerNav.Atk) },
+                    onAtk = { attackNavigation.open(vm, doubleTapTimeoutMs) },
                     onSkill = { vm.initSkill(it) },
                     onSkillNoTarget = { vm.noTargetSkill(it) },
                     onClear = { clearConfirmDialog.show() },
                     onDone = {
-                        vm.battleConfig.skillCommand = vm.finish()
-                        exit()
+                        val command = vm.finish()
+                        runCatching { AutoSkillCommand.parse(command) }
+                            .onSuccess {
+                                vm.battleConfig.skillCommand = command
+                                exit()
+                            }
+                            .onFailure { error ->
+                                saveError = skillCommandErrorText(context, error.cause ?: error, command)
+                            }
                     },
                 )
             }
@@ -204,5 +257,26 @@ fun SkillMakerUI(vm: SkillMakerViewModel, exit: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+// A second physical tap can land on Main's Attack button after the first tap closed Attack.
+internal class SkillMakerAttackNavigation(private val nowNanos: () -> Long = System::nanoTime) {
+    private var transformSubmittedAt: Long? = null
+
+    fun submit(vm: SkillMakerViewModel, attack: AutoSkillAction.Atk, next: (AutoSkillAction.Atk) -> Unit) {
+        if (vm.navigation.value != SkillMakerNav.Atk) return
+        next(attack)
+        if (attack.npTransformOwner != null && vm.navigation.value == SkillMakerNav.Main) {
+            transformSubmittedAt = nowNanos()
+        }
+    }
+
+    fun open(vm: SkillMakerViewModel, doubleTapTimeoutMs: Long) {
+        if (vm.navigation.value != SkillMakerNav.Main) return
+        val last = transformSubmittedAt
+        if (last != null && nowNanos() - last < doubleTapTimeoutMs * 1_000_000L) return
+        transformSubmittedAt = null
+        vm.navigation.value = SkillMakerNav.Atk
     }
 }

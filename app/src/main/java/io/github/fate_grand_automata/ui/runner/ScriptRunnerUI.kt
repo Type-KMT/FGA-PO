@@ -49,7 +49,7 @@ fun ScriptRunnerUI(
     val completedRunsCount by completedRuns.collectAsState()
 
     FGATheme(
-        darkTheme = true,
+        overlayControls = true,
         background = Color.Transparent,
     ) {
         Row(
@@ -99,7 +99,7 @@ fun ScriptRunnerUI(
             ) {
                 BadgedBox(
                     badge = {
-                        if (script == ScriptModeEnum.Battle && state == ScriptRunnerUIState.Running) {
+                        if (state.shouldShowCompletedRuns(script, hidePlayButton)) {
                             Badge(
                                 containerColor = Color.Transparent,
                                 contentColor = Color(0xFFA6EEFF),
