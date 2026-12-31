@@ -40,6 +40,7 @@ import io.github.fate_grand_automata.ui.VectorIcon
 import io.github.fate_grand_automata.ui.battle_config_item.Material
 import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.remember
+import io.github.fate_grand_automata.ui.skillCommandErrorText
 import io.github.fate_grand_automata.util.KnownException
 import io.github.fate_grand_automata.util.displayMessage
 import io.github.fate_grand_automata.util.stringRes
@@ -85,10 +86,7 @@ private fun AutoBattle.ExitReason.text(): String = when (this) {
         R.string.support_selection_preferred_not_set,
     )
 
-    is AutoBattle.ExitReason.SkillCommandParseError -> stringResource(
-        R.string.fga_po_skill_parse_error,
-        cause?.message.orEmpty(),
-    )
+    is AutoBattle.ExitReason.SkillCommandParseError -> skillCommandErrorText(LocalContext.current, cause)
 
     AutoBattle.ExitReason.AokoNpFollowUpUnverified -> stringResource(R.string.fga_po_aoko_qb_unverified)
 

@@ -38,6 +38,7 @@ import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.prefs.PreferenceTextEditor
 import io.github.fate_grand_automata.ui.prefs.remember
+import io.github.fate_grand_automata.ui.skillCommandErrorText
 import io.github.fate_grand_automata.ui.skill_maker.SkillMakerEntry
 import io.github.fate_grand_automata.ui.skill_maker.colorRes
 
@@ -47,8 +48,8 @@ fun SkillCommandGroup(config: BattleConfigCore, vm: BattleConfigScreenViewModel,
     val parsedCommand by vm.skillCommand.collectAsState(listOf())
     var editing by remember { mutableStateOf(false) }
 
-    val invalidCommandMessage = stringResource(R.string.battle_config_cmd_invalid)
-    val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
+    val context = LocalContext.current
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
     val clipboardLabel = stringResource(R.string.p_battle_config_cmd)
     val currentCommand = remember(cmd) {
         runCatching { AutoSkillCommand.parse(cmd) }.getOrNull()
@@ -77,13 +78,7 @@ fun SkillCommandGroup(config: BattleConfigCore, vm: BattleConfigScreenViewModel,
                             editing = false
                             errorMessage = ""
                         } catch (e: Exception) {
-                            val reason = e.cause?.message ?: e.message.orEmpty()
-                            val help = buildString {
-                                if ('&' in it) append("\n$strictInvalidCommand")
-                                if ('~' in it) append("\n$servantColorHelp")
-                                if ('^' in it) append("\n$transformationHelp")
-                            }
-                            errorMessage = invalidCommandMessage.format(reason) + help
+                            errorMessage = skillCommandErrorText(context, e.cause ?: e, it)
                         }
                     },
                     onCancel = { editing = false },

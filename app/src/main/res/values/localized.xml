@@ -687,7 +687,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="fga_po_strict_undo">Undo</string>
     <string name="fga_po_strict_command_preview">Command: %1$s</string>
     <string name="fga_po_strict_failure">Strict card selection failed: %1$s. The requested cards could not all be identified. No substitute cards were selected.</string>
-    <string name="fga_po_strict_requires_accessibility">Personal card selection requires screen capture (MediaProjection) and Accessibility. Disable root screenshots and Shizuku before running this command.</string>
+    <string name="fga_po_strict_requires_accessibility">Transforming NP, strict card order and servant-specific card priority require screen capture (MediaProjection) and Accessibility. Disable root screenshots and Shizuku before running these commands. Restart the service after changing the settings.</string>
     <string name="po_theme_title">App theme</string>
     <string name="po_theme_system">Follow system</string>
     <string name="po_theme_light">Light</string>
@@ -709,5 +709,38 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="fga_po_aoko_qb_unverified">No cards were tapped: could not identify Quick and both of the selected servant’s Busters, including which one changes to Arts. Check the hand and the party position.</string>
     <string name="fga_po_np_unverified">Could not identify the party member for the transforming NP (%1$s). Check the original party position and which field position uses the NP.</string>
 
+    <string name="fga_po_aoko_np_entry">Aoko’s transforming NP</string>
+    <string name="fga_po_aoko_np_edit">Edit transformation selection</string>
+    <string name="fga_po_aoko_np_clear">Remove transform</string>
+    <string name="fga_po_aoko_np_chain_limit">To transform, keep at most one NP selected.</string>
+    <string name="fga_po_aoko_np_field">Field now</string>
+    <string name="fga_po_aoko_np_field_a11y">Current field %1$d</string>
+    <string name="fga_po_aoko_np_owner">Party at battle start (Aoko)</string>
+    <string name="fga_po_aoko_np_owner_a11y">Aoko’s starting position %1$d</string>
+    <string name="fga_po_aoko_np_plain">Transform only</string>
+    <string name="fga_po_aoko_np_plain_help">Uses normal priority. Turn off other servants’ automatic NPs for this wave.</string>
+    <string name="fga_po_aoko_np_qb">Transform + QB</string>
+    <string name="fga_po_aoko_np_qb_help">NP → Aoko’s Quick → unchanged Buster. Needs her Q and both Bs. Stops before selection unless exactly one B is marked.</string>
+    <string name="fga_po_aoko_np_choose_field">Select a field position</string>
+    <string name="fga_po_aoko_np_change_field">NP position %1$d → %2$d</string>
+    <string name="fga_po_aoko_np_change_count">Cards before NP %1$d → 0</string>
+    <string name="fga_po_aoko_np_apply">Apply</string>
+    <string name="fga_po_aoko_np_apply_change">Change NP and apply</string>
+    <string name="fga_po_aoko_np_apply_zero">Apply with 0 cards</string>
+    <string name="fga_po_aoko_np_preview">Field %1$d · Party %2$d   %3$s</string>
+    <string name="fga_po_aoko_np_active">Field %1$d · Party %2$d · %3$s   %4$s</string>
+
     <!-- FGA-PO: paired local NP form portraits -->
+    <string name="fga_po_aoko_np_insertion_conflict">An attack is already set for this turn. Go back and choose a different insertion point.</string>
+    <string name="fga_po_editor_restore_failed">Could not restore the unfinished edits. The previously saved command has not been changed. Review the editor contents before saving.</string>
+    <string name="fga_po_command_diagnostic_detail">Technical details</string>
+    <string name="fga_po_aoko_np_save_help">Apply returns the selection to the attack screen. Use Next Turn or Next Wave to add it to the command, then Done to save.</string>
+    <string name="fga_po_skill_error_strict_mixed">Strict card order cannot be combined with an NP or another attack.</string>
+    <string name="fga_po_skill_error_transform_terminal">Put the transformation marker at the end of the turn. Examples: 4^1 or 4^1!qb.</string>
+    <string name="fga_po_skill_error_transform_single">The transformation requires exactly one NP and no other attack in this turn.</string>
+    <string name="fga_po_skill_error_qb_first">Transform + QB requires the NP first. Set cards before NP to 0.</string>
+    <string name="fga_po_skill_error_cards_before_np">Only 0, 1 or 2 cards can be used before an NP.</string>
+    <string name="fga_po_skill_error_servant_color_terminal">Put the servant-specific card priority after the final attack.</string>
+    <string name="fga_po_skill_error_duplicate_priority">Do not specify servant-specific card color priority more than once.</string>
+    <string name="fga_po_skill_error_syntax">Check the command syntax and positions.</string>
 </resources>

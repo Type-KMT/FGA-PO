@@ -31,12 +31,43 @@ class SkillMakerViewModel @AssistedInject constructor(
 
     val navigation = mutableStateOf<SkillMakerNav>(SkillMakerNav.Main)
 
-    val state = savedState[::savedState.name]
-        ?: SkillMakerSavedState()
+    private val storedState = savedState[::savedState.name] ?: SkillMakerSavedState()
+    private val hasEditorSnapshot = storedState.skillString != null || savedState.contains(EDITOR_ENTRIES_KEY)
 
-    private val model: SkillMakerModel = if (state.skillString != null) {
-        SkillMakerModel(state.skillString)
+    // Keep the existing Parcelable layout compatible with older saved-state data. Reparse each
+    // entry on its own so adjacent attacks and temporarily invalid combinations remain editable.
+    private val restoredModel = if (hasEditorSnapshot) {
+        try {
+            val snapshot = savedState.get<ArrayList<String>>(EDITOR_ENTRIES_KEY)
+            val restored = if (snapshot != null) {
+                SkillMakerModel.restoreEditorEntries(snapshot).also {
+                    check(it.editorSnapshot() == storedState.skillString)
+                }
+            } else {
+                SkillMakerModel(checkNotNull(storedState.skillString))
+            }
+            check(storedState.currentIndex in restored.skillCommand.indices)
+            restored
+        } catch (_: Exception) {
+            null
+        }
     } else {
+        null
+    }
+
+    private val state = if (restoredModel != null) storedState else SkillMakerSavedState()
+
+    private val _restoreWarning = mutableStateOf(
+        (hasEditorSnapshot && restoredModel == null) || savedState.get<Boolean>(RESTORE_WARNING_KEY) == true,
+    )
+    val restoreWarning: State<Boolean> = _restoreWarning
+
+    fun dismissRestoreWarning() {
+        _restoreWarning.value = false
+        savedState[RESTORE_WARNING_KEY] = false
+    }
+
+    private val model: SkillMakerModel = restoredModel ?: run {
         val skillString = battleConfig.skillCommand
         val m = try {
             SkillMakerModel(skillString)
@@ -111,7 +142,7 @@ class SkillMakerViewModel @AssistedInject constructor(
 
     fun saveState() {
         val saveState = SkillMakerSavedState(
-            skillString = model.toString(),
+            skillString = model.editorSnapshot(),
             enemyTarget = enemyTarget.value,
             wave = wave.value,
             turn = turn.value,
@@ -120,6 +151,8 @@ class SkillMakerViewModel @AssistedInject constructor(
         )
 
         savedState[::savedState.name] = saveState
+        savedState[EDITOR_ENTRIES_KEY] = model.editorEntries()
+        savedState[RESTORE_WARNING_KEY] = _restoreWarning.value
     }
 
     override fun onCleared() {
@@ -127,8 +160,6 @@ class SkillMakerViewModel @AssistedInject constructor(
     }
 
     val skillCommand get() = model.skillCommand
-
-    private fun getSkillCmdString() = model.toString()
 
     fun setCurrentIndex(index: Int) {
         _currentIndex.intValue = index
@@ -236,17 +267,17 @@ class SkillMakerViewModel @AssistedInject constructor(
         back()
     }
 
-    fun finish(): String {
-        _currentIndex.intValue = model.skillCommand.lastIndex
+    // Validation may reject this command; do not change the cursor or remove editable rows.
+    fun finish(): String = model.completedCommand()
 
-        while (last.let { l -> l is SkillMakerEntry.Next && l.action == AutoSkillAction.Atk.noOp() }) {
-            deleteSelected()
-        }
-
-        return getSkillCmdString()
-    }
+    /** Only a transform inserted mid-turn can silently absorb a previous attack on reparse. */
+    internal fun canInsertTransformAttack(): Boolean = reverseIterate()
+        .takeWhile { it !is SkillMakerEntry.Next }
+        .none { it is SkillMakerEntry.Action && it.action is AutoSkillAction.Atk }
 
     fun nextTurn(atk: AutoSkillAction.Atk) {
+        if (atk.npTransformOwner != null && !canInsertTransformAttack()) return
+
         ++_turn.intValue
 
         add(SkillMakerEntry.Next.Turn(atk))
@@ -255,6 +286,8 @@ class SkillMakerViewModel @AssistedInject constructor(
     }
 
     fun nextWave(atk: AutoSkillAction.Atk) {
+        if (atk.npTransformOwner != null && !canInsertTransformAttack()) return
+
         ++_wave.intValue
         ++_turn.intValue
 
@@ -378,5 +411,7 @@ class SkillMakerViewModel @AssistedInject constructor(
 
     companion object {
         private const val MAX_COMMAND_SPELLS = 3
+        internal const val EDITOR_ENTRIES_KEY = "skillMakerEditorEntriesV1"
+        private const val RESTORE_WARNING_KEY = "skillMakerRestoreWarning"
     }
 }

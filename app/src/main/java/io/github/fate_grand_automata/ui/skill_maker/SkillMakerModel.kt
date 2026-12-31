@@ -40,20 +40,36 @@ class SkillMakerModel(skillString: String) {
         .let { listOf(SkillMakerEntry.Start) + it }
         .toMutableStateList()
 
-    override fun toString(): String {
-        fun getSkillCmd(): List<SkillMakerEntry> {
-            if (skillCommand.isNotEmpty()) {
-                val last = skillCommand.last()
+    // An unfinished turn or wave still needs its separator when the editor is recreated.
+    internal fun editorSnapshot(): String = skillCommand.joinToString("")
 
-                // remove trailing ',' or ',#,'
-                if (last is SkillMakerEntry.Next) {
-                    return skillCommand.subList(0, skillCommand.lastIndex) + SkillMakerEntry.Action(last.action)
-                }
+    internal fun editorEntries(): ArrayList<String> = ArrayList(skillCommand.drop(1).map { it.toString() })
+
+    companion object {
+        internal fun restoreEditorEntries(entries: List<String>): SkillMakerModel = SkillMakerModel("").apply {
+            for (token in entries) {
+                val entry = SkillMakerModel(token).skillCommand.drop(1).single()
+                check(entry.toString() == token)
+                skillCommand.add(entry)
             }
+        }
+    }
 
-            return skillCommand
+    internal fun completedCommand(): String = commandString(
+        skillCommand.dropLastWhile { it is SkillMakerEntry.Next && it.action == AutoSkillAction.Atk.noOp() },
+    )
+
+    override fun toString(): String = commandString(skillCommand)
+
+    private fun commandString(entries: List<SkillMakerEntry>): String {
+        val last = entries.lastOrNull()
+        val output = if (last is SkillMakerEntry.Next) {
+            // Remove a final turn or wave delimiter without altering the editor state.
+            entries.dropLast(1) + SkillMakerEntry.Action(last.action)
+        } else {
+            entries
         }
 
-        return getSkillCmd().joinToString("")
+        return output.joinToString("")
     }
 }
