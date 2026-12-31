@@ -7,6 +7,7 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.MaterialEnum
 import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
+import io.github.fate_grand_automata.scripts.models.CommandCard
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.modules.Battle
@@ -28,7 +29,9 @@ import io.github.lib_automata.ScriptAbortException
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * Checks if Support Selection menu is up
@@ -191,11 +194,12 @@ class AutoBattle @Inject constructor(
         // if the validator function evaluates to true, the associated action function is called
         val deathScreen = ::isDeathAnimation
         val idleScreen = battle::isIdle
-        val screens: Map<() -> Boolean, () -> Unit> = mapOf(
+        lateinit var screens: Map<() -> Boolean, () -> Unit>
+        screens = mapOf(
             { connectionRetry.needsToRetry() } to { connectionRetry.retry() },
             idleScreen to {
                 storySkipPossible = false
-                battle.performBattle()
+                performTurn(screens.keys)
             },
             { isInMenu() } to { menu() },
             { isInBondScreen() } to { handleBondScreen() },
@@ -230,6 +234,36 @@ class AutoBattle @Inject constructor(
                     servantTracker.notePossibleNpDeparture()
                 }
             }
+        }
+    }
+
+    internal fun performTurn(screens: Set<() -> Boolean>, clock: TimeSource = TimeSource.Monotonic) {
+        val epoch = exitManager.pauseEpoch
+        battle.performBattle()
+        if (!skip.scanning || servantTracker.awaitingNp) return
+
+        // Replace the fade pair for this turn, including after cancellation or timeout.
+        skip.consumeTurn()
+        val start = clock.markNow()
+        fun active() = exitManager.mayTapNow && exitManager.pauseEpoch == epoch &&
+            !servantTracker.awaitingNp && start.elapsedNow() < 15.seconds
+
+        var departed = false
+        while (active()) {
+            val cardsVisible = useFreshSnapIn {
+                if (screens.any { it() }) return@useFreshSnapIn null
+                CommandCard.Face.list.any { card ->
+                    val region = locations.attack.typeRegion(card)
+                    images[Images.Buster] in region || images[Images.Arts] in region || images[Images.Quick] in region
+                }
+            } ?: return
+            if (cardsVisible) {
+                if (departed) return
+            } else {
+                departed = true
+                if (!active() || !clicker.tap(locations.battle.battleSafeMiddleOfScreenClick, epoch)) return
+            }
+            100.milliseconds.wait(applyMultiplier = false)
         }
     }
 

@@ -4,6 +4,7 @@ import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.locations.Locations
 import io.github.fate_grand_automata.scripts.locations.ScriptAreaTransforms
+import io.github.fate_grand_automata.scripts.modules.Battle
 import io.github.fate_grand_automata.scripts.modules.ServantTracker
 import io.github.lib_automata.Clicker
 import io.github.lib_automata.ExitManager
@@ -21,14 +22,19 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TestTimeSource
 
 class AutoBattleAnimationTest {
     private class Screen : IFgoAutomataApi by mockk<IFgoAutomataApi>(relaxed = true) {
+        var cards = false
+        val cardRegion = Region(0, 1060, 512, 200)
         var loading = false
         var white = false
         var battleMenu = false
@@ -41,6 +47,7 @@ class AutoBattleAnimationTest {
         val indicator = Region(1800, 1100, 700, 300)
 
         init {
+            every { locations.attack.typeRegion(any()) } returns cardRegion
             every { prefs.gameServer } returns GameServer.Jp.BetterFGO
             every { prefs.useShizuku } returns false
             every { prefs.useRootForScreenshots } returns false
@@ -52,7 +59,7 @@ class AutoBattleAnimationTest {
 
         override fun <T> useSameSnapIn(block: () -> T) = block()
         override fun <T> useFreshSnapIn(block: () -> T): T? = if (freshFrame()) block() else null
-        override fun Region.contains(image: Pattern) = this == menu && battleMenu
+        override fun Region.contains(image: Pattern) = (this == menu && battleMenu) || (this == cardRegion && cards)
         override fun Region.isWhite() = white
         override fun Region.isBlack() = !white
         override fun Region.matchesTone(white: Boolean): Boolean {
@@ -74,10 +81,80 @@ class AutoBattleAnimationTest {
     private val tracker = mockk<ServantTracker>(relaxed = true)
     private val clicker = mockk<Clicker> { every { tap(any(), any()) } returns true }
     private val exitManager = ExitManager()
+    private val battle = mockk<Battle>(relaxed = true)
     private val auto = AutoBattle(
-        exitManager, screen, clicker, mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true),
+        exitManager, screen, clicker, mockk(), battle, mockk(), mockk(), mockk(relaxed = true),
         mockk(), mockk(), mockk(), mockk(), mockk(), tracker, mockk(),
     )
+
+    @Test
+    fun failedSelectionDoesNotStartTaps() {
+        auto.skip.enterBattle()
+        every { battle.performBattle() } throws IllegalStateException()
+        assertFailsWith<IllegalStateException> { auto.performTurn(emptySet()) }
+        verify(exactly = 0) { clicker.tap(any(), any()) }
+    }
+
+    @Test
+    fun cardsReturningEndTheSequence() {
+        auto.skip.enterBattle()
+        screen.beforeWait = { screen.cards = true }
+        auto.performTurn(emptySet())
+        verify(exactly = 1) { clicker.tap(any(), any()) }
+    }
+
+    @Test
+    fun completedTurnWaitsForCardsThenTapsUntilKnownScreen() {
+        auto.skip.enterBattle()
+        screen.cards = true
+        screen.beforeWait = { screen.cards = false }
+        auto.performTurn(setOf({ screen.waits.size == 3 }))
+        verify(exactly = 1) { battle.performBattle() }
+        verify(exactly = 2) { clicker.tap(Location(1280, 550), 0L) }
+        assertEquals(List(3) { 100L to false }, screen.waits)
+        assertFalse(auto.skip.scanning)
+    }
+
+    @Test
+    fun deadlineIncludesTimeSpentCheckingScreens() {
+        auto.skip.enterBattle()
+        val clock = TestTimeSource()
+        screen.beforeWait = { clock += it.milliseconds }
+        auto.performTurn(
+            setOf({
+                clock += 7450.milliseconds
+                false
+            }),
+            clock,
+        )
+        verify(exactly = 1) { clicker.tap(any(), any()) }
+    }
+
+    @Test
+    fun pauseResumeAndStopInvalidateFurtherTaps() {
+        auto.skip.enterBattle()
+        screen.beforeWait = {
+            exitManager.pause()
+            exitManager.resume()
+        }
+        auto.performTurn(emptySet())
+        auto.skip.enterBattle()
+        screen.beforeWait = { exitManager.exit() }
+        auto.performTurn(emptySet())
+        verify(exactly = 2) { clicker.tap(any(), any()) }
+    }
+
+    @Test
+    fun transformationAndMissingFrameBlockTurnTaps() {
+        auto.skip.enterBattle()
+        every { tracker.awaitingNp } returns true
+        auto.performTurn(emptySet())
+        every { tracker.awaitingNp } returns false
+        auto.skip.enterBattle()
+        screen.freshFrame = { false }
+        auto.performTurn(emptySet())
+        verify(exactly = 0) { clicker.tap(any(), any()) }
+    }
 
     @Test
     fun loadingDoesNotSpendStartPair() {
@@ -285,6 +362,7 @@ class AutoBattleAnimationTest {
         every { screen.prefs.gameServer } returns GameServer.Jp.Original
         screen.white = true
         auto.skip.enterBattle()
+        auto.performTurn(emptySet())
         auto.runCycle(emptyMap())
         assertTrue(screen.clicks.isEmpty())
         assertEquals(0, screen.reads)

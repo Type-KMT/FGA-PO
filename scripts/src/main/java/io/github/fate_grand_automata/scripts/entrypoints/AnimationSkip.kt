@@ -14,6 +14,10 @@ internal class AnimationSkip(val enabled: Boolean, private val pause: (Duration)
     private val active get() = enabled && (starting || inBattle)
     val scanning get() = active && !consumed && !suspendedForNp
 
+    fun consumeTurn() {
+        consumed = true
+    }
+
     fun interrupt() {
         // An unknown/short-lived interruption is not proof of a new animation.
         starting = false
