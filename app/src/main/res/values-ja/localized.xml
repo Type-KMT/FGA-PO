@@ -117,6 +117,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="home_scripts_title">"FGOで以下のいずれかの画面を開き、再生ボタンをタップしてください"</string>
     <string name="inventory_full">"所持数が限界を超えています"</string>
     <string name="lottery_currency_depleted">"箱開封アイテムがなくなりました"</string>
+    <string name="mat_amber_of_dark_seas">"黎溟琥珀"</string>
     <string name="mat_amnesty_bell">"赦免の小鐘"</string>
     <string name="mat_arrow">"禍罪の矢尻"</string>
     <string name="mat_ashes">"忘れじの灰"</string>
@@ -166,6 +167,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="mat_octuplet">"八連双晶"</string>
     <string name="mat_page">"禁断の頁"</string>
     <string name="mat_particle">"神脈霊子"</string>
+    <string name="mat_pearl_of_genesis">"創生の真珠"</string>
     <string name="mat_piece_archer">"アーチャー ピース"</string>
     <string name="mat_piece_asssassin">"アサシン ピース"</string>
     <string name="mat_piece_berserker">"バーサーカー ピース"</string>
@@ -270,6 +272,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="p_fine_tune_np_card_type_similarity_hint">"宝具カードの種類(Buster, Arts, Quick)の検出に使用する類似度のしきい値です。チェインの優先順位がオンの場合のみ使用されます。"</string>
     <string name="p_fine_tune_servant_details_wait">"サーヴァント詳細の待機時間"</string>
     <string name="p_fine_tune_servant_details_wait_hint">"INFOタブをタップしてからサーヴァントの詳細を読み取るまでの待機時間です。"</string>
+    <string name="p_fine_tune_master_skill_delay_hint">"マスタースキルのメニューボタンを押してからスキルを選ぶまでの時間です。メニューボタンを押した後の待機時間を含みます。動作が遅い端末では長めに設定してください。"</string>
     <string name="p_fine_tune_skill_delay_hint">"スキルを押してから対象のサーヴァントを押すまでの待機時間です。"</string>
     <string name="p_fine_tune_stage_counter_similarity_hint">"ウェーブの切り替わりを検出するための類似度のしきい値です。スキルコマンドが間違ったウェーブで使用される場合は、この値を調整すると改善することがあります。"</string>
     <string name="p_fine_tune_support_max_updates_hint">"サポート画面で更新する最大回数です。この回数に達すると、設定したフォールバックが使用されます。"</string>
@@ -317,6 +320,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="p_fine_tune_min_similarity">"最小の類似度"</string>
     <string name="p_fine_tune_mlb_similarity">"MLBの類似度"</string>
     <string name="p_fine_tune_similarity">"類似度"</string>
+    <string name="p_fine_tune_master_skill_delay">"マスタースキルの待機時間"</string>
     <string name="p_fine_tune_skill_delay">"スキル使用後の待機時間"</string>
     <string name="p_fine_tune_stage_counter_similarity">"ウェーブカウンターの類似度"</string>
     <string name="p_fine_tune_np_card_type_similarity">"宝具Buster/Arts/Quickの類似度"</string>

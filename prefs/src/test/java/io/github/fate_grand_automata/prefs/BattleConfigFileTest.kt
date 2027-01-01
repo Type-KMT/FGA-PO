@@ -5,12 +5,27 @@ import assertk.assertions.containsOnly
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
+import io.github.fate_grand_automata.scripts.enums.MaterialEnum
 import kotlinx.serialization.SerializationException
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 
 class BattleConfigFileTest {
     private fun roundTrip(values: Map<String, *>) = BattleConfigFile.decode(BattleConfigFile.encode(values))
+
+    @Test
+    fun `new and existing materials round trip by persisted name`() {
+        val names = setOf("Proof", "PearlOfGenesis", "AmberOfDarkSeas", "MonumentSaber")
+        val decoded = roundTrip(mapOf("battle_config_mat" to names))
+        val materials = (decoded["battle_config_mat"] as List<*>).map { MaterialEnum.valueOf(it as String) }
+
+        assertThat(materials).containsOnly(
+            MaterialEnum.Proof,
+            MaterialEnum.PearlOfGenesis,
+            MaterialEnum.AmberOfDarkSeas,
+            MaterialEnum.MonumentSaber,
+        )
+    }
 
     @Test
     fun `every value type a battle config stores survives a round trip`() {
