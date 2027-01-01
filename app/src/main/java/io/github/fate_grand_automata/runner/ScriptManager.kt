@@ -55,6 +55,7 @@ import io.github.fate_grand_automata.util.showOverlayDialog
 import io.github.lib_automata.EntryPoint
 import io.github.lib_automata.ScreenshotService
 import io.github.lib_automata.ScriptAbortException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -120,6 +121,8 @@ class ScriptManager @Inject constructor(
     // EntryPoint runs on its own thread, outside the service coroutine hierarchy.
     internal var workerFinished: Job? = null
         private set
+
+    internal val recordings = RunRecordings()
 
     private suspend fun showBattleExit(context: Context, exception: AutoBattle.ExitException) =
         showExitDialog(context) { onClose ->
@@ -194,8 +197,10 @@ class ScriptManager @Inject constructor(
                     try {
                         delay(500.milliseconds)
                         withContext(Dispatchers.Main) {
-                            recording.close()
+                            recordings.finish(recording)
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         val msg = context.getString(R.string.cannot_stop_recording)
                         Timber.e(e, msg)
@@ -596,6 +601,7 @@ class ScriptManager @Inject constructor(
                         .onFailure { Timber.w(it, "Failed to close a recording from a canceled start") }
                 },
                 launch = { recording ->
+                    recording?.let(recordings::track)
                     scriptState = ScriptState.Started(entryPoint, recording)
                     uiStateHolder.uiState = ScriptRunnerUIState.Running
 

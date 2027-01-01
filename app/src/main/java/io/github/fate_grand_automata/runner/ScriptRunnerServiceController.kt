@@ -52,10 +52,7 @@ class ScriptRunnerServiceController @Inject constructor(
             worker = scriptManager.workerFinished,
             stopScript = scriptManager::stopScript,
             release = {
-                // Cancellation may have skipped the normal delayed recording close.
-                val stopping = scriptManager.scriptState as? ScriptState.Stopping
-                runCatching { stopping?.start?.recording?.close() }
-                    .onFailure { Timber.w(it, "Failed to close recording during shutdown") }
+                scriptManager.recordings.finishAll { Timber.w(it, "Failed to close recording during shutdown") }
                 scriptManager.releaseRunResources()
                 runCatching { screenshotServiceHolder.close() }
                     .onFailure { Timber.w(it, "Failed to release screen capture") }

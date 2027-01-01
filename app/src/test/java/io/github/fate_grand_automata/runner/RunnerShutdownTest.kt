@@ -63,4 +63,41 @@ class RunnerShutdownTest {
         allowCleanup.complete(Unit)
         assertEquals(listOf("stop", "prepared resources freed", "close", "leave foreground"), events)
     }
+
+    @Test
+    fun shutdownClosesRecordingsAcrossCooldownBeforeProjectionEvenWhenDelayedCloseIsCancelled() {
+        val recordings = RunRecordings()
+        val first = AutoCloseable { events += "previous recording" }
+        val second = AutoCloseable { events += "current recording" }
+        recordings.track(first)
+        val delayElapsed = CompletableDeferred<Unit>()
+        val delayedClose = CoroutineScope(service + Dispatchers.Unconfined).launch {
+            delayElapsed.await()
+            recordings.finish(first)
+        }
+        recordings.track(second)
+        shutdown.request(
+            service,
+            null,
+            stopScript = {},
+            release = {
+                recordings.finishAll { throw it }
+                events += "projection"
+            },
+            stopService = { events += "service" },
+        )
+        assertTrue(delayedClose.isCancelled)
+        delayElapsed.complete(Unit)
+        assertEquals(listOf("previous recording", "current recording", "projection", "service"), events)
+    }
+
+    @Test
+    fun normalRecordingCloseIsNotRepeatedByShutdown() {
+        val recordings = RunRecordings()
+        val recording = AutoCloseable { events += "close" }
+        recordings.track(recording)
+        recordings.finish(recording)
+        recordings.finishAll { throw it }
+        assertEquals(listOf("close"), events)
+    }
 }

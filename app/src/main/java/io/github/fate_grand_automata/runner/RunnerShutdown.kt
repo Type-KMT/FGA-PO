@@ -31,3 +31,22 @@ internal class RunnerShutdown(private val dispatcher: CoroutineDispatcher = Disp
         }
     }
 }
+
+/** The exit recording delay can outlast the run cooldown and overlap the next run. Main thread only. */
+internal class RunRecordings {
+    private val open = mutableSetOf<AutoCloseable>()
+
+    fun track(recording: AutoCloseable) {
+        open.add(recording)
+    }
+
+    fun finish(recording: AutoCloseable) {
+        if (open.remove(recording)) recording.close()
+    }
+
+    fun finishAll(onFailure: (Throwable) -> Unit) {
+        open.toList().forEach { recording ->
+            runCatching { finish(recording) }.onFailure(onFailure)
+        }
+    }
+}
