@@ -532,10 +532,6 @@ Shizukuアプリでサービスを開始してください。
     <string name="skill_maker_atk_next_turn">"次のターン
 同じウェーブ"</string>
     <string name="skill_maker_atk_next_wave">"次のウェーブ"</string>
-    <string name="skill_maker_atk_servant_np">"サーヴァント
-%d
-
-宝具"</string>
     <string name="skill_maker_bb_dubai">"BBドバイ"</string>
     <string name="skill_maker_bb_dubai_target_1">"C.C.C."</string>
     <string name="skill_maker_bb_dubai_target_2">"G.G.G."</string>
@@ -698,6 +694,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="withdraw_disabled">"すべてのサーヴァントが撃破され、動作停止しました。"</string>
 
     <!-- FGA-PO: strict face-card order -->
+    <string name="fga_po_no_np">宝具指定なし</string>
     <string name="fga_po_strict_order">カード順の厳密指定</string>
     <string name="fga_po_normal_priority">通常のカード優先順位</string>
     <string name="fga_po_strict_help">通常カードを3枚選びます。通常の優先順位・宝具・宝具前のカードは使用しません。対象を指定しない場合は所有者の識別を必須としません。指定カードをすべて識別できない場合は、代わりのカードを選ばず停止します。</string>
@@ -729,31 +726,26 @@ Shizukuアプリでサービスを開始してください。
     <string name="fga_po_np_unverified">変身宝具の対象（%1$s）を識別できず停止しました。元の編成番号と、宝具を使う前衛位置を確認してください。</string>
 
     <string name="fga_po_aoko_np_entry">青子の変身宝具</string>
-    <string name="fga_po_aoko_np_edit">変身設定を編集</string>
-    <string name="fga_po_aoko_np_clear">変身を解除</string>
+    <string name="fga_po_aoko_np_normal">通常宝具</string>
+    <string name="fga_po_aoko_np_deck">青子のカード枚数\n変身前　Q×1 A×2 B×2\n変身後　Q×1 A×3 B×1</string>
     <string name="fga_po_aoko_np_chain_limit">変身宝具は単独で使います。宝具の選択を1つ以下にしてください。</string>
     <string name="fga_po_aoko_np_field">現在の前衛</string>
     <string name="fga_po_aoko_np_field_a11y">現在の前衛%1$d</string>
-    <string name="fga_po_aoko_np_owner">元の編成（戦闘開始時の青子）</string>
+    <string name="fga_po_aoko_np_owner">開始時の青子の位置</string>
     <string name="fga_po_aoko_np_owner_a11y">戦闘開始時の青子の位置%1$d</string>
-    <string name="fga_po_aoko_np_plain">変身のみ</string>
-    <string name="fga_po_aoko_np_plain_help">カードは通常の優先順位で選びます。このウェーブの他の宝具リピートは「なし」にしてください。</string>
-    <string name="fga_po_aoko_np_qb">変身＋QB</string>
-    <string name="fga_po_aoko_np_qb_help">宝具 → 青子のQ → 変化しないB。青子のQとB2枚が必要。Bの交換マークが1枚と確認できない時は選択前に停止。</string>
+    <string name="fga_po_aoko_np_plain">通常のカード優先順位</string>
+    <string name="fga_po_aoko_np_plain_help">このウェーブの他の宝具リピートは「なし」にしてください。</string>
+    <string name="fga_po_aoko_np_qb">宝具 → 青子のQ → 変化しないB</string>
+    <string name="fga_po_aoko_np_qb_help">青子のQとB2枚が必要。Bの交換マークが1枚と確認できない時は選択前に停止します。</string>
+    <string name="fga_po_aoko_np_add">履歴に追加</string>
+    <string name="fga_po_aoko_np_save_hint">追加後はメイン画面で「%1$s」</string>
     <string name="fga_po_aoko_np_choose_field">前衛を選んでください</string>
-    <string name="fga_po_aoko_np_change_field">宝具の位置　前衛%1$d → %2$d</string>
-    <string name="fga_po_aoko_np_change_count">宝具前　%1$d枚 → 0枚</string>
-    <string name="fga_po_aoko_np_apply">適用</string>
-    <string name="fga_po_aoko_np_apply_change">宝具を変更して適用</string>
-    <string name="fga_po_aoko_np_apply_zero">0枚にして適用</string>
-    <string name="fga_po_aoko_np_preview">前衛%1$d・元編成%2$d　%3$s</string>
-    <string name="fga_po_aoko_np_active">前衛%1$d・元編成%2$d・%3$s　%4$s</string>
+    <string name="fga_po_aoko_np_preview">前衛%1$d・開始時%2$d　%3$s</string>
 
     <!-- FGA-PO: paired local NP form portraits -->
     <string name="fga_po_aoko_np_insertion_conflict">このターンにはすでに攻撃が指定されています。戻って別の挿入位置を選んでください。</string>
     <string name="fga_po_editor_restore_failed">編集中の内容を復元できませんでした。以前に保存したコマンドは変更されていません。保存する前に編集画面の内容を確認してください。</string>
     <string name="fga_po_command_diagnostic_detail">技術的な詳細</string>
-    <string name="fga_po_aoko_np_save_help">「適用」で攻撃画面に反映します。「次のターン」または「次のウェーブ」でコマンドに追加し、最後にメイン画面で「保存」を押してください。</string>
     <string name="fga_po_skill_error_strict_mixed">カード順の厳密指定は、宝具や別の攻撃指定と組み合わせることはできません。</string>
     <string name="fga_po_skill_error_transform_terminal">変身指定はターン末尾に置いてください。例：4^1 または 4^1!qb。</string>
     <string name="fga_po_skill_error_transform_single">このターンの変身宝具は1つだけ指定し、別の攻撃指定と組み合わせないでください。</string>

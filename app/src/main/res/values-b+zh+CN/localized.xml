@@ -516,10 +516,6 @@
     <string name="skill_maker_atk_next_turn">"下一回合
 （同一波敌人）"</string>
     <string name="skill_maker_atk_next_wave">"下一波"</string>
-    <string name="skill_maker_atk_servant_np">"从者
-%d
-
-宝具"</string>
     <string name="skill_maker_bb_dubai">"BB迪拜"</string>
     <string name="skill_maker_bb_dubai_target_1">"C.C.C.（攻击型）"</string>
     <string name="skill_maker_bb_dubai_target_2">"G.G.G.（防御型）"</string>
@@ -670,30 +666,27 @@
     <string name="wait_ap_regen_toast_message">"等待体力回复中，%d 分钟后再次检查"</string>
     <string name="withdraw_disabled">"无设定撤退且从者全灭"</string>
     <string name="fga_po_aoko_np_entry">青子的变身宝具</string>
-    <string name="fga_po_aoko_np_edit">编辑变身设置</string>
-    <string name="fga_po_aoko_np_clear">取消变身</string>
+    <string name="fga_po_aoko_np_normal">普通宝具</string>
+    <string name="fga_po_aoko_np_deck">青子的配卡：变身前 Q×1 A×2 B×2 → 变身后 Q×1 A×3 B×1（表示张数，非顺序）</string>
     <string name="fga_po_aoko_np_chain_limit">变身宝具须单独施放，最多只能选择一个宝具。</string>
     <string name="fga_po_aoko_np_field">当前前排</string>
     <string name="fga_po_aoko_np_field_a11y">当前前排位置 %1$d</string>
-    <string name="fga_po_aoko_np_owner">初始编队（开战时的青子）</string>
+    <string name="fga_po_aoko_np_owner">开战时青子的位置</string>
     <string name="fga_po_aoko_np_owner_a11y">开战时青子的位置 %1$d</string>
-    <string name="fga_po_aoko_np_plain">仅变身</string>
-    <string name="fga_po_aoko_np_plain_help">按常规优先级选择指令卡。将本波其他从者的自动宝具设为“无”。</string>
-    <string name="fga_po_aoko_np_qb">变身 + QB</string>
-    <string name="fga_po_aoko_np_qb_help">宝具 → 青子的 Q → 不变色的 B。需要青子的 Q 和两张 B。若无法确认仅一张 B 带有交换标记，将在选卡前停止。</string>
+    <string name="fga_po_aoko_np_plain">常规指令卡优先级</string>
+    <string name="fga_po_aoko_np_plain_help">按常规优先级选卡。请将本波其他从者的自动宝具设为“无”。</string>
+    <string name="fga_po_aoko_np_qb">宝具 → 青子的 Q → 不变化的 B</string>
+    <string name="fga_po_aoko_np_qb_help">需要青子的 Q 和两张 B。若无法确认仅一张 B 带有交换标记，将在选卡前停止。</string>
+    <string name="fga_po_aoko_np_add">添加到记录</string>
+    <string name="fga_po_aoko_np_save_hint">添加后，在编辑器中点按“%1$s”保存。</string>
     <string name="fga_po_aoko_np_choose_field">请选择前排位置</string>
-    <string name="fga_po_aoko_np_change_field">宝具位置：前排 %1$d → %2$d</string>
-    <string name="fga_po_aoko_np_change_count">宝具前垫刀：%1$d 张 → 0 张</string>
-    <string name="fga_po_aoko_np_apply">应用</string>
-    <string name="fga_po_aoko_np_apply_change">更改宝具并应用</string>
-    <string name="fga_po_aoko_np_apply_zero">改为 0 张并应用</string>
     <string name="fga_po_aoko_np_preview">前排 %1$d · 初始位置 %2$d   %3$s</string>
-    <string name="fga_po_aoko_np_active">前排 %1$d · 初始位置 %2$d · %3$s   %4$s</string>
     <string name="fga_po_aoko_np_insertion_conflict">本回合已设置攻击。请返回并选择其他插入位置。</string>
     <string name="fga_po_normal_priority">常规指令卡优先级</string>
     <string name="fga_po_strict_any_owner">不限</string>
     <string name="fga_po_strict_command_preview">指令：%1$s</string>
     <string name="fga_po_strict_help">选择恰好 3 张普通指令卡。不使用常规优先级、宝具或宝具前垫刀。选择“不限”时无须识别从者。若无法识别全部指定卡片，将停止，不选择替代卡片。</string>
+    <string name="fga_po_no_np">不指定宝具</string>
     <string name="fga_po_strict_order">严格指定指令卡顺序</string>
     <string name="fga_po_strict_owner">从者的初始编队位置（1–6；换人后仍追踪该从者）</string>
     <string name="fga_po_strict_undo">撤回一张</string>
@@ -704,7 +697,6 @@
     <string name="fga_po_strict_requires_accessibility">变身宝具、严格指定卡序和从者卡色优先级需要屏幕截取（MediaProjection）和无障碍服务。运行前请关闭“以root截图”和“使用Shizuku”。更改后请重新开启服务。</string>
     <string name="fga_po_editor_restore_failed">无法恢复未完成的编辑。之前保存的指令未被更改。保存前请检查编辑器中的内容。</string>
     <string name="fga_po_command_diagnostic_detail">技术详情</string>
-    <string name="fga_po_aoko_np_save_help">点击“应用”将选项带回攻击界面，点击“下一回合”或“下一波”将其加入指令，再点击“完成”保存。</string>
     <string name="fga_po_skill_error_strict_mixed">严格指定卡序不能与宝具或其他攻击一起使用。</string>
     <string name="fga_po_skill_error_transform_terminal">请将变身标记放在回合末尾。例如：4^1 或 4^1!qb。</string>
     <string name="fga_po_skill_error_transform_single">变身要求本回合仅指定一个宝具，并且没有其他攻击指令。</string>

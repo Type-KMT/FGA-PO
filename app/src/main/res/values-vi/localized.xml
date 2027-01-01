@@ -515,10 +515,6 @@ LƯU Ý: Bạn có thể phải sử dụng 'Hiển thị bộ nhớ trong' tron
     <string name="skill_maker_atk_header">"Tấn công"</string>
     <string name="skill_maker_atk_next_turn">"Lượt tiếp theo (cùng lượt quái)"</string>
     <string name="skill_maker_atk_next_wave">"Lượt quái tiếp theo"</string>
-    <string name="skill_maker_atk_servant_np">"Servant
-%d
-
-NP"</string>
     <string name="skill_maker_bb_dubai">"BB Dubai"</string>
     <string name="skill_maker_bb_dubai_target_1">"C.C.C."</string>
     <string name="skill_maker_bb_dubai_target_2">"G.G.G."</string>
@@ -666,30 +662,27 @@ Skills"</string>
     <string name="wait_ap_regen_toast_message">"Đang chờ AP hồi lại. Kiểm tra lại sau %d phút."</string>
     <string name="withdraw_disabled">"Tất cả Servant đã bị hạ và tính năng tự động đầu hàng bị vô hiệu hóa."</string>
     <string name="fga_po_aoko_np_entry">Bảo khí biến hình của Aoko</string>
-    <string name="fga_po_aoko_np_edit">Chỉnh sửa thiết lập biến hình</string>
-    <string name="fga_po_aoko_np_clear">Hủy thiết lập biến hình</string>
+    <string name="fga_po_aoko_np_normal">Bảo khí thường</string>
+    <string name="fga_po_aoko_np_deck">Bộ thẻ của Aoko: trước biến hình Q×1 A×2 B×2 → sau biến hình Q×1 A×3 B×1 (số lượng thẻ, không phải thứ tự)</string>
     <string name="fga_po_aoko_np_chain_limit">Chỉ dùng bảo khí biến hình riêng lẻ. Hãy chọn tối đa một bảo khí.</string>
     <string name="fga_po_aoko_np_field">Hàng trước hiện tại</string>
     <string name="fga_po_aoko_np_field_a11y">Vị trí hàng trước hiện tại %1$d</string>
-    <string name="fga_po_aoko_np_owner">Đội hình lúc bắt đầu trận (Aoko)</string>
+    <string name="fga_po_aoko_np_owner">Vị trí của Aoko lúc bắt đầu</string>
     <string name="fga_po_aoko_np_owner_a11y">Vị trí của Aoko khi bắt đầu trận %1$d</string>
-    <string name="fga_po_aoko_np_plain">Chỉ biến hình</string>
-    <string name="fga_po_aoko_np_plain_help">Chọn thẻ theo ưu tiên thông thường. Đặt tự động dùng bảo khí của các Servant khác trong lượt quái này thành “Không có”.</string>
-    <string name="fga_po_aoko_np_qb">Biến hình + QB</string>
-    <string name="fga_po_aoko_np_qb_help">Bảo khí → Q của Aoko → B không đổi màu. Cần Q và cả hai thẻ B của Aoko. Nếu không xác nhận được đúng một thẻ B có dấu đổi thẻ, sẽ dừng trước khi chọn thẻ.</string>
+    <string name="fga_po_aoko_np_plain">Ưu tiên thẻ thông thường</string>
+    <string name="fga_po_aoko_np_plain_help">Chọn thẻ theo ưu tiên thông thường. Đặt tự động bảo khí của Servant khác trong lượt quái này thành “Không có”.</string>
+    <string name="fga_po_aoko_np_qb">Bảo khí → Q của Aoko → B không đổi</string>
+    <string name="fga_po_aoko_np_qb_help">Cần Q và cả hai thẻ B của Aoko. Nếu không xác nhận được đúng một thẻ B có dấu đổi thẻ, sẽ dừng trước khi chọn thẻ.</string>
+    <string name="fga_po_aoko_np_add">Thêm vào lịch sử</string>
+    <string name="fga_po_aoko_np_save_hint">Sau đó nhấn “%1$s” trong trình chỉnh sửa để lưu.</string>
     <string name="fga_po_aoko_np_choose_field">Hãy chọn vị trí hàng trước</string>
-    <string name="fga_po_aoko_np_change_field">Vị trí bảo khí: hàng trước %1$d → %2$d</string>
-    <string name="fga_po_aoko_np_change_count">Số thẻ trước bảo khí: %1$d → 0</string>
-    <string name="fga_po_aoko_np_apply">Áp dụng</string>
-    <string name="fga_po_aoko_np_apply_change">Đổi bảo khí và áp dụng</string>
-    <string name="fga_po_aoko_np_apply_zero">Đổi thành 0 thẻ và áp dụng</string>
     <string name="fga_po_aoko_np_preview">Hàng trước %1$d · Vị trí ban đầu %2$d   %3$s</string>
-    <string name="fga_po_aoko_np_active">Hàng trước %1$d · Vị trí ban đầu %2$d · %3$s   %4$s</string>
     <string name="fga_po_aoko_np_insertion_conflict">Lượt này đã có lệnh tấn công. Hãy quay lại và chọn vị trí chèn khác.</string>
     <string name="fga_po_normal_priority">Ưu tiên thẻ thông thường</string>
     <string name="fga_po_strict_any_owner">Không giới hạn</string>
     <string name="fga_po_strict_command_preview">Lệnh: %1$s</string>
     <string name="fga_po_strict_help">Chọn đúng 3 thẻ lệnh thường. Không dùng ưu tiên thẻ thông thường, bảo khí hay thẻ trước bảo khí. Chọn Không giới hạn thì không cần nhận diện Servant. Nếu không nhận diện được tất cả thẻ chỉ định, sẽ dừng và không chọn thẻ thay thế.</string>
+    <string name="fga_po_no_np">Không chỉ định NP</string>
     <string name="fga_po_strict_order">Chỉ định chính xác thứ tự thẻ</string>
     <string name="fga_po_strict_owner">Vị trí Servant trong đội hình ban đầu (1–6; vẫn theo dõi khi đổi người)</string>
     <string name="fga_po_strict_undo">Hoàn tác một thẻ</string>
@@ -700,7 +693,6 @@ Skills"</string>
     <string name="fga_po_strict_requires_accessibility">Bảo khí biến hình, thứ tự thẻ chính xác và ưu tiên màu thẻ theo Servant cần chụp màn hình (MediaProjection) và trợ năng. Trước khi chạy, tắt mục Dùng Shizuku và Sử dụng quyền Root cho ảnh chụp màn hình. Khởi động lại dịch vụ sau khi thay đổi cài đặt.</string>
     <string name="fga_po_editor_restore_failed">Không thể khôi phục nội dung đang chỉnh sửa. Lệnh đã lưu trước đó không bị thay đổi. Hãy kiểm tra nội dung trình chỉnh sửa trước khi lưu.</string>
     <string name="fga_po_command_diagnostic_detail">Chi tiết kỹ thuật</string>
-    <string name="fga_po_aoko_np_save_help">Áp dụng đưa lựa chọn về màn hình tấn công. Chọn Lượt tiếp theo (cùng lượt quái) hoặc Lượt quái tiếp theo để thêm vào lệnh, rồi chọn Xong để lưu.</string>
     <string name="fga_po_skill_error_strict_mixed">Không thể kết hợp thứ tự thẻ chính xác với bảo khí hoặc lệnh tấn công khác.</string>
     <string name="fga_po_skill_error_transform_terminal">Đặt ký hiệu biến hình ở cuối lượt. Ví dụ: 4^1 hoặc 4^1!qb.</string>
     <string name="fga_po_skill_error_transform_single">Yêu cầu đúng một bảo khí biến hình và không có lệnh tấn công khác trong lượt này.</string>
