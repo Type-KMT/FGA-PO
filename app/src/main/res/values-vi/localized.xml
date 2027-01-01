@@ -236,7 +236,7 @@ Hoặc tắt \"Dùng Shizuku\" trong Cài đặt → Nâng cao."</string>
     <string name="p_battery_optimization">"Tối ưu hóa pin"</string>
     <string name="p_battery_optimization_action">"Vô hiệu hóa tối ưu hóa pin"</string>
     <string name="p_battery_optimization_description">"FGA yêu cầu cài đặt không tối ưu hóa pin, nếu không nó sẽ bất chợt ngừng hoạt động sau một thời gian."</string>
-    <string name="p_battery_optimization_dontkillmyapp">"Bạn cũng cần phải tắt nhiều tối ưu hóa cụ thể hơn cho thiết bị của mình. Hướng dẫn có sẵn trên %s."</string>
+    <string name="p_battery_optimization_dontkillmyapp">"Tùy thiết bị, bạn cũng có thể cần tắt thêm một số tính năng tối ưu hóa. Xem hướng dẫn tại %s."</string>
     <string name="p_battle_config">"Cấu hình trận"</string>
     <string name="p_battle_config_card_priority">"Ưu tiên thẻ"</string>
     <string name="p_battle_config_cmd">"Câu lệnh"</string>
@@ -277,12 +277,12 @@ Hoặc tắt \"Dùng Shizuku\" trong Cài đặt → Nâng cao."</string>
     <string name="p_check_for_updates_summary">"Đề nghị cài đặt phiên bản mới khi có bản mới trên Google Play"</string>
     <string name="p_choose_app_language">"Chọn ngôn ngữ"</string>
     <string name="p_choose_folder_action">"Chọn"</string>
-    <string name="p_choose_folder_message">"Chọn thư mục sử dụng để lưu trữ hình ảnh Support, hình ảnh chụp màn hình, vv.
+    <string name="p_choose_folder_message">"Chọn thư mục để lưu ảnh Support, ảnh vật phẩm rơi, v.v.
 
-Nếu bạn đã có tệp từ các bản cài đặt trước đó, đừng chọn thư mục support mà chọn thư mục gốc của nó.
+Nếu bạn đã có tệp từ lần cài đặt trước, hãy chọn thư mục cha của thư mục Support, không chọn chính thư mục Support.
 
 LƯU Ý: Bạn có thể phải sử dụng 'Hiển thị bộ nhớ trong' trong bộ chọn tệp trên thiết bị của mình."</string>
-    <string name="p_choose_folder_not_exist_message">"Không thể truy cập thư mục lưu ảnh Hỗ trợ, ảnh vật phẩm rơi và ảnh khác."</string>
+    <string name="p_choose_folder_not_exist_message">"Không thể truy cập thư mục lưu ảnh Support, ảnh vật phẩm rơi và các ảnh khác."</string>
     <string name="p_choose_folder_not_exist_title">"Chọn một thư mục khác"</string>
     <string name="p_choose_folder_title">"Chọn thư mục"</string>
     <string name="p_debug_mode">"Chế độ gỡ lỗi"</string>
@@ -649,7 +649,7 @@ Skills"</string>
     <string name="support_menu_extract_default_support_images_summary">"Sao chép lại các hình ảnh hỗ trợ đi kèm FGA vào thư mục"</string>
     <string name="support_selection_manual">"Lựa chọn hỗ trợ được đặt thành Thủ công"</string>
     <string name="support_selection_preferred_not_set">"Khi sử dụng chế độ lựa chọn hỗ trợ 'ưa thích', hãy chỉ định ít nhất một Servant hoặc CE."</string>
-    <string name="tapper_service_description">"Dịch vụ trợ năng này được sử dụng để thực hiện các thao tác nhấp và vuốt mà không cần quyền root. Nó cũng cho phép tự động phát hiện phiên bản FGO (NA/JP/CN/TW/KR) bằng cách kiểm tra tên APK của game trước. Trong trường hợp bạn thấy vận hành gặp trục trặc, hãy thử TẮT nó rồi BẬT lại. Nếu vẫn không hoạt động, bạn có thể phải điều chỉnh cài đặt Tối ưu hóa pin của thiết bị cho ứng dụng."</string>
+    <string name="tapper_service_description">"Dịch vụ trợ năng này được sử dụng để thực hiện các thao tác nhấp và vuốt mà không cần quyền root. Nó cũng cho phép tự động phát hiện phiên bản FGO (NA/JP/CN/TW/KR) bằng cách kiểm tra tên APK của ứng dụng đang hiển thị trên màn hình. Nếu dịch vụ gặp trục trặc, hãy thử TẮT rồi BẬT lại dịch vụ. Nếu vẫn không hoạt động, bạn có thể phải điều chỉnh cài đặt Tối ưu hóa pin của thiết bị cho ứng dụng."</string>
     <string name="times_ran">"Đã chạy %d lần"</string>
     <string name="times_ran_out_of">"Đã chạy %1$d trong số %2$d lần"</string>
     <string name="times_rolled">"Đã quay %d lần"</string>
