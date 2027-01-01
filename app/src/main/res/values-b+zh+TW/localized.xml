@@ -109,6 +109,8 @@
     <string name="mat_bone">"凶骨"</string>
     <string name="mat_ceremonial_blade">"黃昏的儀式劍（暫譯）"</string>
     <string name="mat_chain">"愚者之鎖"</string>
+    <string name="mat_pearl_of_genesis">"創生的珍珠"</string>
+    <string name="mat_amber_of_dark_seas">"黎溟琥珀"</string>
     <string name="mat_claw">"混沌之爪"</string>
     <string name="mat_converger">"乙太蓄光體（暫譯）"</string>
     <string name="mat_core">"曉光爐心"</string>
@@ -253,6 +255,7 @@
     <string name="p_fine_tune_np_card_type_similarity_hint">"偵測寶具卡類型（Buster、Arts、Quick）時使用的相似度門檻。僅在開啟偏好Chain時使用。"</string>
     <string name="p_fine_tune_servant_details_wait">"從者詳細資料等待時間（ms）"</string>
     <string name="p_fine_tune_servant_details_wait_hint">"點選從者詳細資料分頁後，讀取資料前的延遲。"</string>
+    <string name="p_fine_tune_master_skill_delay_hint">"從開啟御主技能選單到點選御主技能的時間，包含點選後的等待時間。裝置較慢時可適度延長。"</string>
     <string name="p_fine_tune_skill_delay_hint">"按下技能與點選目標從者之間的延遲。"</string>
     <string name="p_fine_tune_stage_counter_similarity_hint">"偵測波次切換的相似度門檻。若技能在錯誤的波次施放，調整此值可能有幫助。"</string>
     <string name="p_fine_tune_support_max_updates_hint">"支援畫面中更新列表的次數上限，超過後將使用設定的備用選取方式。"</string>
@@ -301,6 +304,7 @@
     <string name="p_fine_tune_min_similarity">"最低相似度（%）"</string>
     <string name="p_fine_tune_mlb_similarity">"滿破相似度（%）"</string>
     <string name="p_fine_tune_similarity">"影像比對"</string>
+    <string name="p_fine_tune_master_skill_delay">"御主技能等待時間"</string>
     <string name="p_fine_tune_skill_delay">"施放技能後等待時間（ms）"</string>
     <string name="p_fine_tune_stage_counter_similarity">"關卡計數相似度（%）"</string>
     <string name="p_fine_tune_np_card_type_similarity">"Buster/Arts/Quick寶具施相似度（%）"</string>

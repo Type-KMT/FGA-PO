@@ -4,6 +4,8 @@ import android.app.Service
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.DialogInterface
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.widget.Toast
 import androidx.annotation.MainThread
@@ -55,6 +57,8 @@ import io.github.lib_automata.ScreenshotService
 import io.github.lib_automata.ScriptAbortException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -113,15 +117,9 @@ class ScriptManager @Inject constructor(
         }
     }
 
-    /**
-     * Frees the run's resources now, unless a run is being prepared or a script is running: those
-     * are still using them and free them themselves when they end.
-     */
-    fun releaseRunResourcesUnlessRunning() {
-        if (scriptState is ScriptState.Stopped && !isStarting.get()) {
-            releaseRunResources()
-        }
-    }
+    // EntryPoint runs on its own thread, outside the service coroutine hierarchy.
+    internal var workerFinished: Job? = null
+        private set
 
     private suspend fun showBattleExit(context: Context, exception: AutoBattle.ExitException) =
         showExitDialog(context) { onClose ->
@@ -436,6 +434,7 @@ class ScriptManager @Inject constructor(
 
     @MainThread
     fun startScript(context: Context, screenshotService: ScreenshotService, componentBuilder: ScriptComponentBuilder) {
+        if (!scope.isActive) return
         if (!pendingStartScreenOff.reserveStart(scriptState, uiStateHolder.isPlayButtonEnabled, isStarting)) {
             return
         }
@@ -524,6 +523,7 @@ class ScriptManager @Inject constructor(
         val skillUpgradeState = hiltEntryPoint.skillUpgradeState()
         val resp = scriptPicker(context, detectedMode, skillUpgradeState)
 
+        if (!scope.isActive) return null
         launcherResponseHandler.handle(resp)
         if (resp is ScriptLauncherResponse.Skill) {
             skillUpgradeState.targetLevels = resp.targetLevels
@@ -556,11 +556,13 @@ class ScriptManager @Inject constructor(
             return
         }
 
+        val finished = Job()
         val entryPoint = entryPointProvider().apply {
             scriptExitListener = {
                 // Runs on the script's thread once it stopped using the resources, and also when
                 // the service's scope was already canceled
                 releaseRunResources()
+                finished.complete()
                 onScriptExit(it)
             }
         }
@@ -572,7 +574,7 @@ class ScriptManager @Inject constructor(
             val launched = launchRunWithRecording(
                 canStart = {
                     val metrics = displayHelper.metrics
-                    pendingStartScreenOff.permitsLaunch && canStartFromScreen(
+                    scope.isActive && pendingStartScreenOff.permitsLaunch && canStartFromScreen(
                         powerManager.isInteractive,
                         metrics.widthPixels,
                         metrics.heightPixels,
@@ -601,10 +603,11 @@ class ScriptManager @Inject constructor(
                     uiStateHolder.isPlayButtonEnabled = true
 
                     // run() starts a separate script thread; don't leave Started without launching it.
+                    workerFinished = finished
                     entryPoint.run()
                 },
             )
-            if (!launched) {
+            if (!launched && scope.isActive) {
                 val reason = if (pendingStartScreenOff.permitsLaunch) {
                     R.string.runner_start_screen_unavailable
                 } else {
@@ -649,6 +652,9 @@ class ScriptManager @Inject constructor(
                         // Ignore exception on resuming twice
                     }
                 }
+            }
+            continuation.invokeOnCancellation {
+                Handler(Looper.getMainLooper()).post { dialog?.dismiss() }
             }
         }
     }

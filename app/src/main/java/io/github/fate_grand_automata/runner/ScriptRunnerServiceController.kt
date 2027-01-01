@@ -17,7 +17,7 @@ import io.github.fate_grand_automata.util.ScriptMessages
 import io.github.fate_grand_automata.util.ScriptState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -43,20 +43,33 @@ class ScriptRunnerServiceController @Inject constructor(
 ) {
     private val screenOffReceiver = ScreenOffReceiver()
 
+    private val shutdown = RunnerShutdown()
+
+    // Leaving the foreground before releasing the virtual display leaks it on Android 10–13.
+    fun onStopRequested(stopService: () -> Unit = {}) {
+        shutdown.request(
+            serviceJob = scope.coroutineContext.job,
+            worker = scriptManager.workerFinished,
+            stopScript = scriptManager::stopScript,
+            release = {
+                // Cancellation may have skipped the normal delayed recording close.
+                val stopping = scriptManager.scriptState as? ScriptState.Stopping
+                runCatching { stopping?.start?.recording?.close() }
+                    .onFailure { Timber.w(it, "Failed to close recording during shutdown") }
+                scriptManager.releaseRunResources()
+                runCatching { screenshotServiceHolder.close() }
+                    .onFailure { Timber.w(it, "Failed to release screen capture") }
+                shizukuConnection.disconnect()
+                imageLoader.clearImageCache()
+            },
+            stopService = stopService,
+        )
+    }
+
     fun onDestroy() {
         Timber.i("Script runner service destroyed")
-
-        scriptManager.stopScript()
-        // A run being prepared or a stopping script frees its resources itself; otherwise nothing else will
-        scriptManager.releaseRunResourcesUnlessRunning()
-        screenshotServiceHolder.close()
-        shizukuConnection.disconnect()
-
-        imageLoader.clearImageCache()
-
+        onStopRequested()
         overlay.hide()
-        scope.cancel()
-
         screenOffReceiver.unregister(service)
     }
 
@@ -103,6 +116,7 @@ class ScriptRunnerServiceController @Inject constructor(
     }
 
     fun onScreenConfigChanged() {
+        if (shutdown.requested) return
         if (shouldDisplayPlayButton()) {
             overlay.show()
         } else {
@@ -127,6 +141,7 @@ class ScriptRunnerServiceController @Inject constructor(
     }
 
     fun onNewMediaProjectionToken() {
+        if (shutdown.requested) return
         // We came up without a token, so the service is only running as specialUse. Android 14+
         // wants the mediaProjection type active before getMediaProjection() is called, and now
         // that consent has been granted we're allowed to add it.
