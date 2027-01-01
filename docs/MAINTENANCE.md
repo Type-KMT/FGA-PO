@@ -146,3 +146,19 @@ any explicitly approved installation. Do not overwrite or uninstall existing app
 as a workaround. For future GitHub Releases/Obtainium updates, only expose the
 approved signed APK and public checksum, with a stable package ID and key. No release,
 signing, installation or public APK upload is triggered by the present setup.
+
+## Reviewed upstream range through 653df9378302
+
+The merge retains the eight upstream commits after `dab8df3b7896`. The recorded base
+tracks reviewed ancestry, including these intentional differences from upstream.
+
+| Upstream commit | Personal Order decision |
+| --- | --- |
+| `e550c9a0` (#2372) | Use explicit NP-type targets and keep legacy commands readable. Ordinary choices skip the details dialog. |
+| `4d192b49` (#2373) | Stop the script, cancel preparation and wait for capture users before closing the display and leaving the foreground. Pause and ordinary script Stop retain capture. |
+| `b18eaeb4` | Keep English in-game names in Vietnamese, with local maintenance only. |
+| `a16337e3` (#2374) | Add an independent 1500 ms master menu delay, including the click wait, adjustable from 300 to 3000 ms in 50 ms steps. |
+| `fac6b02d` (#2370) | Exclude the fastlane lockfile update. Publishing remains retired and verification does not use fastlane. |
+| `c5a550a5` (#2375) | Merge Vietnamese and Korean updates, retaining fork strings and the Vietnamese next-turn label. |
+| `ce90bfbf` (#2376) | Add Pearl of Genesis and Amber of Dark Seas with their two upstream images. Retain all 62 existing templates pending recognition validation. Exclude the material download and generation tooling. |
+| `653df937` (#2368) | Keep the fork's visibility guard, which omits the run badge entirely while the play button is hidden. |

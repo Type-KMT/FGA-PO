@@ -120,6 +120,8 @@
     <string name="mat_bone">"凶骨"</string>
     <string name="mat_ceremonial_blade">"黄昏的仪式剑"</string>
     <string name="mat_chain">"愚者之锁"</string>
+    <string name="mat_pearl_of_genesis">"创生的珍珠（暂译）"</string>
+    <string name="mat_amber_of_dark_seas">"黎溟琥珀（暂译）"</string>
     <string name="mat_claw">"混沌之爪"</string>
     <string name="mat_converger">"以太收光体"</string>
     <string name="mat_core">"晓光炉心"</string>
@@ -266,6 +268,7 @@
     <string name="p_fine_tune_np_card_type_similarity_hint">"检测宝具类型（力击、技击、迅击）时使用的识别阈值。仅在开启指令卡连携优先级时使用。"</string>
     <string name="p_fine_tune_servant_details_wait">"从者详情等待时间（ms）"</string>
     <string name="p_fine_tune_servant_details_wait_hint">"点击INFO标签后，读取从者详情前的延迟。"</string>
+    <string name="p_fine_tune_master_skill_delay_hint">"从打开御主技能菜单到点击御主技能的时间，包含点击打开菜单后的等待时间。设备较慢时可适当延长。"</string>
     <string name="p_fine_tune_skill_delay_hint">"点击技能与点击目标从者之间的延迟。"</string>
     <string name="p_fine_tune_stage_counter_similarity_hint">"检测战斗场次变化时使用的识别阈值。若技能指令在错误的战斗场次中施放，调整此数值可能会有帮助。"</string>
     <string name="p_fine_tune_support_max_updates_hint">"在助战界面刷新的最大次数，超过后将使用设定的备用选取方式。"</string>
@@ -313,6 +316,7 @@
     <string name="p_fine_tune_min_similarity">"全局识别阈值（%）"</string>
     <string name="p_fine_tune_mlb_similarity">"满破星识别阈值（%）"</string>
     <string name="p_fine_tune_similarity">"图像比对"</string>
+    <string name="p_fine_tune_master_skill_delay">"御主技能等待时间（ms）"</string>
     <string name="p_fine_tune_skill_delay">"施放技能后等待时间（ms）"</string>
     <string name="p_fine_tune_stage_counter_similarity">"战斗场次识别阈值（%）"</string>
     <string name="p_fine_tune_np_card_type_similarity">"宝具类型识别阈值（%）"</string>

@@ -87,6 +87,7 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
     val stageCounterNew = maker.bool("stage_counter_new")
 
     val skillDelay = maker.int("skill_delay", 500)
+    val masterSkillDelay = maker.masterSkillDelay()
     val waitMultiplier = maker.int("wait_multiplier", 100)
     val waitBeforeTurn = maker.int("wait_before_turn", 500)
     val waitBeforeCards = maker.int("wait_before_cards", 2000)
@@ -172,3 +173,5 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
 
     val servantEnhancement = ServantEnhancementPrefsCore(maker)
 }
+
+internal fun PrefMaker.masterSkillDelay() = int("master_skill_delay", 1500)
