@@ -14,13 +14,7 @@ internal class RunnerShutdown(private val dispatcher: CoroutineDispatcher = Disp
         private set
 
     @MainThread
-    fun request(
-        serviceJob: Job,
-        worker: Job?,
-        stopScript: () -> Unit,
-        release: () -> Unit,
-        stopService: () -> Unit,
-    ) {
+    fun request(serviceJob: Job, worker: Job?, stopScript: () -> Unit, release: () -> Unit, stopService: () -> Unit) {
         if (requested) return
         requested = true
         stopScript()
