@@ -309,7 +309,7 @@ LƯU Ý: Bạn có thể phải sử dụng 'Hiển thị bộ nhớ trong' tron
     <string name="p_fine_tune_similarity">"Sự tương đồng"</string>
     <string name="p_fine_tune_master_skill_delay">"Độ trễ Master Skill"</string>
     <string name="p_fine_tune_skill_delay">"Độ trễ kỹ năng"</string>
-    <string name="p_fine_tune_master_skill_delay_hint">"Thời gian từ lúc mở menu Master Skill đến lúc nhấn một Master Skill, bao gồm cả thời gian chờ sau khi nhấn. Thiết bị chậm có thể cần thêm thời gian."</string>
+    <string name="p_fine_tune_master_skill_delay_hint">"Thời gian từ lúc nhấn nút mở menu Master Skill đến lúc chọn một Master Skill, bao gồm thời gian chờ sau khi nhấn nút mở menu. Thiết bị chậm có thể cần thêm thời gian."</string>
     <string name="p_fine_tune_skill_delay_hint">"Độ trễ giữa lúc nhấn kỹ năng và Servant mục tiêu."</string>
     <string name="p_fine_tune_stage_counter_similarity">"Độ tương đồng bộ đếm màn"</string>
     <string name="p_fine_tune_stage_counter_similarity_hint">"Ngưỡng tương đồng để phát hiện chuyển lượt quái. Nếu lệnh kỹ năng được dùng sai lượt quái, điều chỉnh giá trị này có thể hữu ích."</string>
@@ -379,7 +379,7 @@ LƯU Ý: Bạn có thể phải sử dụng 'Hiển thị bộ nhớ trong' tron
     <string name="p_screenshot_drops">"Ảnh chụp màn hình"</string>
     <string name="p_screenshot_drops_summary">"Lưu ảnh chụp màn hình vật phẩm rơi sau mỗi trận vào thư mục 'drops'"</string>
     <string name="p_screenshot_drops_unmodified">"Lưu ảnh chụp màn hình chưa sửa đổi"</string>
-    <string name="p_screenshot_drops_unmodified_summary">"Lưu ảnh chụp màn hình chưa sửa đổi thay vì ảnh chụp màn hình bị cắt và thay đổi kích thước"</string>
+    <string name="p_screenshot_drops_unmodified_summary">"Lưu ảnh chụp toàn màn hình chưa chỉnh sửa thay vì ảnh đã cắt và thay đổi kích thước."</string>
     <string name="p_script_mode_battle">"Trận đánh"</string>
     <string name="p_script_mode_fp">"Friend Gacha"</string>
     <string name="p_script_mode_gift_box">"Present Box"</string>

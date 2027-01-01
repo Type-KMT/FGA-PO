@@ -180,8 +180,8 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="mat_bone">"흉골"</string>
     <string name="mat_ceremonial_blade">"황혼의 의식검"</string>
     <string name="mat_chain">"우자의 사슬"</string>
-    <string name="mat_pearl_of_genesis">"창세의 진주"</string>
-    <string name="mat_amber_of_dark_seas">"여명의 호박"</string>
+    <string name="mat_pearl_of_genesis">"창세의 진주 (가칭)"</string>
+    <string name="mat_amber_of_dark_seas">"어두운 바다의 호박 (가칭)"</string>
     <string name="mat_claw">"혼돈의 발톱"</string>
     <string name="mat_converger">"에테르 수광체"</string>
     <string name="mat_core">"효광노심"</string>
@@ -409,11 +409,11 @@ Shizuku 앱에서 서비스를 시작하세요.
     <!-- Fuzzy -->
     <string name="p_fine_tune_servant_details_wait_hint">"INFO 탭을 누른 후 서번트 상세 정보를 읽기 전의 딜레이입니다."</string>
     <string name="p_fine_tune_similarity">"유사도"</string>
-    <string name="p_fine_tune_master_skill_delay">"마스터 스킬 대기 시간"</string>
+    <string name="p_fine_tune_master_skill_delay">"마스터 스킬 딜레이 (ms)"</string>
     <string name="p_fine_tune_skill_delay">"스킬 딜레이 (ms)"</string>
 
     <!-- Fuzzy -->
-    <string name="p_fine_tune_master_skill_delay_hint">"마스터 스킬 메뉴를 연 후 스킬을 누르기까지의 시간입니다. 탭 후 대기 시간도 포함됩니다. 기기가 느리면 더 길게 설정하세요."</string>
+    <string name="p_fine_tune_master_skill_delay_hint">"마스터 스킬 메뉴를 열고 스킬을 누르기까지의 시간입니다. 메뉴를 열 때의 터치 후 딜레이가 포함됩니다. 기기가 느리면 더 길게 설정하세요."</string>
     <string name="p_fine_tune_skill_delay_hint">"스킬을 누른 후 대상 서번트를 누르기까지의 딜레이입니다."</string>
     <string name="p_fine_tune_stage_counter_similarity">"스테이지 카운터 유사도 (%)"</string>
 
