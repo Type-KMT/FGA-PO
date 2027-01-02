@@ -532,6 +532,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="skill_maker_atk_next_turn">"次のターン
 同じウェーブ"</string>
     <string name="skill_maker_atk_next_wave">"次のウェーブ"</string>
+    <string name="skill_maker_atk_servant_np">"サーヴァント %d 宝具"</string>
     <string name="skill_maker_bb_dubai">"BBドバイ"</string>
     <string name="skill_maker_bb_dubai_target_1">"C.C.C."</string>
     <string name="skill_maker_bb_dubai_target_2">"G.G.G."</string>
@@ -694,14 +695,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="withdraw_disabled">"すべてのサーヴァントが撃破され、動作停止しました。"</string>
 
     <!-- FGA-PO: strict face-card order -->
-    <string name="fga_po_no_np">宝具指定なし</string>
-    <string name="fga_po_strict_order">カード順の厳密指定</string>
-    <string name="fga_po_normal_priority">通常のカード優先順位</string>
-    <string name="fga_po_strict_help">通常カードを3枚選びます。通常の優先順位・宝具・宝具前のカードは使用しません。対象を指定しない場合は所有者の識別を必須としません。指定カードをすべて識別できない場合は、代わりのカードを選ばず停止します。</string>
-    <string name="fga_po_strict_owner">対象サーヴァント（編成時の位置1〜6。オーダーチェンジ後も追跡）</string>
     <string name="fga_po_strict_any_owner">指定なし</string>
-    <string name="fga_po_strict_undo">1枚戻す</string>
-    <string name="fga_po_strict_command_preview">コマンド：%1$s</string>
     <string name="fga_po_strict_failure">厳密指定に失敗しました：%1$s。指定したカードをすべて識別できませんでした。代わりのカードは選択していません。</string>
     <string name="fga_po_strict_requires_accessibility">変身宝具・カード順の厳密指定・サーヴァント別カード色優先には、画面キャプチャ（MediaProjection）とユーザー補助が必要です。実行前に「Root権限でスクリーンショットを撮影する」と「Shizukuを使用」をオフにしてください。設定変更後はサービスを再開始してください。</string>
     <string name="po_theme_title">アプリのテーマ</string>
@@ -725,22 +719,10 @@ Shizukuアプリでサービスを開始してください。
     <string name="fga_po_aoko_qb_unverified">カードは押していません。対象のQとB2枚、どちらのBに交換マークがあるかを確定できませんでした。配札と編成番号を確認してください。</string>
     <string name="fga_po_np_unverified">変身宝具の対象（%1$s）を識別できず停止しました。元の編成番号と、宝具を使う前衛位置を確認してください。</string>
 
-    <string name="fga_po_aoko_np_entry">青子の変身宝具</string>
-    <string name="fga_po_aoko_np_normal">通常宝具</string>
     <string name="fga_po_aoko_np_deck">青子のカード枚数\n変身前　Q×1 A×2 B×2\n変身後　Q×1 A×3 B×1</string>
-    <string name="fga_po_aoko_np_chain_limit">変身宝具は単独で使います。宝具の選択を1つ以下にしてください。</string>
-    <string name="fga_po_aoko_np_field">現在の前衛</string>
-    <string name="fga_po_aoko_np_field_a11y">現在の前衛%1$d</string>
-    <string name="fga_po_aoko_np_owner">開始時の青子の位置</string>
-    <string name="fga_po_aoko_np_owner_a11y">戦闘開始時の青子の位置%1$d</string>
-    <string name="fga_po_aoko_np_plain">通常のカード優先順位</string>
     <string name="fga_po_aoko_np_plain_help">このウェーブの他の宝具リピートは「なし」にしてください。</string>
     <string name="fga_po_aoko_np_qb">宝具 → 青子のQ → 変化しないB</string>
     <string name="fga_po_aoko_np_qb_help">青子のQとB2枚が必要。Bの交換マークが1枚と確認できない時は選択前に停止します。</string>
-    <string name="fga_po_aoko_np_add">履歴に追加</string>
-    <string name="fga_po_aoko_np_save_hint">追加後はメイン画面で「%1$s」</string>
-    <string name="fga_po_aoko_np_choose_field">前衛を選んでください</string>
-    <string name="fga_po_aoko_np_preview">前衛%1$d・開始時%2$d　%3$s</string>
 
     <!-- FGA-PO: paired local NP form portraits -->
     <string name="fga_po_aoko_np_insertion_conflict">このターンにはすでに攻撃が指定されています。戻って別の挿入位置を選んでください。</string>
@@ -754,4 +736,33 @@ Shizukuアプリでサービスを開始してください。
     <string name="fga_po_skill_error_servant_color_terminal">サーヴァント別カード色優先は最後の攻撃指定の直後に置いてください。</string>
     <string name="fga_po_skill_error_duplicate_priority">サーヴァント別カード色優先を複数回指定しないでください。</string>
     <string name="fga_po_skill_error_syntax">コマンドの書式と位置指定を確認してください。</string>
+
+    <!-- FGA-PO: upstream-compatible Attack UI and summaries -->
+    <string name="fga_po_atk_np_order">宝具の順番 %1$d番目</string>
+    <string name="fga_po_atk_np_transform">変身宝具</string>
+    <string name="fga_po_atk_strict_order">3枚のカード順を指定</string>
+    <string name="fga_po_atk_start_slot">開始時: #%1$d</string>
+    <string name="fga_po_atk_start_slot_swapped">開始時: #%1$d (交代)</string>
+    <string name="fga_po_atk_target_slot">対象: %1$s</string>
+    <string name="fga_po_atk_follow_up_priority">通常優先</string>
+    <string name="fga_po_atk_follow_up_qb">Q → 変化しないB</string>
+    <string name="fga_po_atk_color_priority_chip">色優先: %1$s</string>
+    <string name="fga_po_atk_edit">編集</string>
+    <string name="fga_po_atk_apply">更新</string>
+    <string name="fga_po_atk_competing_np_spam_warning">このウェーブで他サーヴァントの宝具リピートが有効です。</string>
+    <string name="fga_po_atk_np_transform_info">宝具で形態変化するサーヴァント（蒼崎青子など）を戦闘開始時の編成位置（1〜6）で追跡し、オーダーチェンジ後や変身後のカードを正確に識別します。</string>
+    <string name="fga_po_atk_strict_order_info">通常カード3枚の順番を厳密に指定します（蒼崎青子・シエル・U-オルガマリー・水着BBなどに有用）。通常のカード優先順位・宝具・宝具前のカードは使用しません。指定カードや対象サーヴァントを識別できない場合は、代わりのカードを押さず安全に停止します。</string>
+    <string name="fga_po_atk_pick_start_slot">開始時の編成位置</string>
+    <string name="fga_po_atk_pick_target_slot">対象サーヴァント（開始時の位置）</string>
+    <string name="fga_po_atk_field_hint">前衛%1$d</string>
+    <string name="fga_po_atk_remove_card_a11y">%1$d枚目のカード（%2$s）を削除</string>
+    <string name="fga_po_atk_replace_conflict">このターンには別の攻撃や後続アクションがあるため、変身宝具・3枚指定・色優先に変更できません。</string>
+    <string name="fga_po_summary_wave_turn">W%1$d T%2$d: %3$s</string>
+    <string name="fga_po_summary_strict_owner">3枚指定 %1$s (開始 #%2$d)</string>
+    <string name="fga_po_summary_strict_any">3枚指定 %1$s (指定なし)</string>
+    <string name="fga_po_summary_np_chain">サーヴァント %1$s 宝具</string>
+    <string name="fga_po_summary_transform_owner">変身 (開始 #%1$d)</string>
+    <string name="fga_po_summary_cards_before_np">宝具前 %1$d</string>
+    <string name="fga_po_summary_no_np">宝具指定なし (通常優先)</string>
+    <string name="fga_po_summary_no_np_before">宝具指定なし (宝具前 %1$d)</string>
 </resources>

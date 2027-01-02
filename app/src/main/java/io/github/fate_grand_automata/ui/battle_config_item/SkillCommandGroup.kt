@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.ui.battle_config_item
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -43,6 +44,7 @@ import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.ui.skillCommandErrorText
 import io.github.fate_grand_automata.ui.skill_maker.SkillMakerEntry
 import io.github.fate_grand_automata.ui.skill_maker.colorRes
+import io.github.fate_grand_automata.ui.skill_maker.formatSpecialTurnSummaries
 
 @Composable
 fun SkillCommandGroup(config: BattleConfigCore, vm: BattleConfigScreenViewModel, openSkillMaker: () -> Unit) {
@@ -149,8 +151,20 @@ fun SkillCommandGroup(config: BattleConfigCore, vm: BattleConfigScreenViewModel,
                 }
             } else if (parsedCommand.isNotEmpty()) {
                 {
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         SkillCommandSummary(parsedCommand)
+                        if (currentCommand.usesPersonalCardSelection) {
+                            val specialSummaries = remember(cmd, context) {
+                                formatSpecialTurnSummaries(context, currentCommand)
+                            }
+                            specialSummaries.forEach { line ->
+                                Text(
+                                    text = line,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         if (currentCommand.usesServantColors) {
                             Text(
                                 stringResource(R.string.fga_po_servant_color_text_notice),

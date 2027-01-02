@@ -122,7 +122,7 @@ fun SkillMakerUI(vm: SkillMakerViewModel, exit: () -> Unit) {
         if (vm.navigation.value is SkillMakerNav.Main) {
             exitConfirmDialog.show()
         } else {
-            vm.navigation.value = SkillMakerNav.Main
+            vm.back()
         }
     }
 
@@ -130,8 +130,6 @@ fun SkillMakerUI(vm: SkillMakerViewModel, exit: () -> Unit) {
 
     val attackNavigation = remember { SkillMakerAttackNavigation() }
     val doubleTapTimeoutMs = LocalViewConfiguration.current.doubleTapTimeoutMillis
-    val turn by vm.turn
-    val wave by vm.wave
 
     Crossfade(
         current,
@@ -139,13 +137,48 @@ fun SkillMakerUI(vm: SkillMakerViewModel, exit: () -> Unit) {
     ) { nav ->
         when (nav) {
             SkillMakerNav.Atk -> {
-                SkillMakerAtk(
-                    wave = wave,
-                    turn = turn,
-                    canInsertTransformAttack = vm::canInsertTransformAttack,
-                    onNextWave = { attackNavigation.submit(vm, it, vm::nextWave) },
-                    onNextTurn = { attackNavigation.submit(vm, it, vm::nextTurn) },
-                )
+                val editIndex by vm.editingAttackIndex
+                val currentIdx by vm.currentIndex
+                val activeEditIndex = editIndex
+                if (activeEditIndex != null) {
+                    val roster = vm.rosterBefore(activeEditIndex)
+                    val (displayWave, displayTurn) = vm.waveAndTurnAt(activeEditIndex)
+                    val initialAtk = vm.attackAt(activeEditIndex) ?: AutoSkillAction.Atk.noOp()
+                    SkillMakerAtk(
+                        wave = displayWave,
+                        turn = displayTurn,
+                        editKey = "edit-$activeEditIndex",
+                        initialDraft = AttackDraft.fromAtk(initialAtk, roster.frontSlots),
+                        roster = roster,
+                        isEditing = true,
+                        canInsertTransformAttack = vm::canInsertTransformAttack,
+                        canReplaceAttack = { vm.canReplaceAttackAt(activeEditIndex, it) },
+                        hasCompetingNpSpam = vm::hasCompetingNpSpam,
+                        onCancel = { vm.back() },
+                        onApply = { vm.replaceAttackAt(activeEditIndex, it) },
+                        onNextWave = {},
+                        onNextTurn = {},
+                    )
+                } else {
+                    val insertIndex = currentIdx + 1
+                    val roster = vm.rosterBefore(insertIndex)
+                    val (displayWave, displayTurn) = vm.waveAndTurnAt(insertIndex)
+                    SkillMakerAtk(
+                        wave = displayWave,
+                        turn = displayTurn,
+                        editKey = "new-$currentIdx",
+                        initialDraft = AttackDraft(),
+                        roster = roster,
+                        isEditing = false,
+                        canInsertTransformAttack = vm::canInsertTransformAttack,
+                        canReplaceAttack = { true },
+                        hasCompetingNpSpam = vm::hasCompetingNpSpam,
+                        onCancel = { vm.back() },
+                        onApply = {},
+                        onNextWave = { attackNavigation.submit(vm, it, vm::nextWave) },
+                        onNextTurn = { attackNavigation.submit(vm, it, vm::nextTurn) },
+                    )
+                }
             }
 
             is SkillMakerNav.ChangeNpType2 -> {
@@ -161,6 +194,7 @@ fun SkillMakerUI(vm: SkillMakerViewModel, exit: () -> Unit) {
                     onCommandSpell = { vm.initCommandSpell() },
                     onMasterSkills = { navigate(SkillMakerNav.MasterSkills) },
                     onAtk = { attackNavigation.open(vm, doubleTapTimeoutMs) },
+                    onEditAttack = { vm.openEditAttack() },
                     onSkill = { vm.initSkill(it) },
                     onSkillNoTarget = { vm.noTargetSkill(it) },
                     onClear = { clearConfirmDialog.show() },
@@ -262,21 +296,23 @@ fun SkillMakerUI(vm: SkillMakerViewModel, exit: () -> Unit) {
 
 // A second physical tap can land on Main's Attack button after the first tap closed Attack.
 internal class SkillMakerAttackNavigation(private val nowNanos: () -> Long = System::nanoTime) {
-    private var transformSubmittedAt: Long? = null
+    private var specialAttackSubmittedAt: Long? = null
 
     fun submit(vm: SkillMakerViewModel, attack: AutoSkillAction.Atk, next: (AutoSkillAction.Atk) -> Unit) {
         if (vm.navigation.value != SkillMakerNav.Atk) return
         next(attack)
-        if (attack.npTransformOwner != null && vm.navigation.value == SkillMakerNav.Main) {
-            transformSubmittedAt = nowNanos()
+        if ((attack.npTransformOwner != null || attack.strictCards != null) &&
+            vm.navigation.value == SkillMakerNav.Main
+        ) {
+            specialAttackSubmittedAt = nowNanos()
         }
     }
 
     fun open(vm: SkillMakerViewModel, doubleTapTimeoutMs: Long) {
         if (vm.navigation.value != SkillMakerNav.Main) return
-        val last = transformSubmittedAt
+        val last = specialAttackSubmittedAt
         if (last != null && nowNanos() - last < doubleTapTimeoutMs * 1_000_000L) return
-        transformSubmittedAt = null
-        vm.navigation.value = SkillMakerNav.Atk
+        specialAttackSubmittedAt = null
+        vm.openNewAttack()
     }
 }

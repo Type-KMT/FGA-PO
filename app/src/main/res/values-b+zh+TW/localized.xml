@@ -493,6 +493,7 @@
     <string name="skill_maker_atk_cards_before_np">"寶具前墊刀"</string>
     <string name="skill_maker_atk_done">"完成"</string>
     <string name="skill_maker_atk_header">"攻擊指令"</string>
+    <string name="skill_maker_atk_servant_np">"從者 %d 寶具"</string>
     <string name="skill_maker_atk_next_turn">"下一回合
 （同一波敵人）"</string>
     <string name="skill_maker_atk_next_wave">"下一波"</string>
@@ -647,31 +648,12 @@ Order Change"</string>
     <string name="update_download_success">"更新已下載完成，於 5 秒鐘後重啟"</string>
     <string name="wait_ap_regen_toast_message">"等待 AP 恢復中，%d 分鐘後重新檢查"</string>
     <string name="withdraw_disabled">"已關閉撤退功能且從者已全數退場"</string>
-    <string name="fga_po_aoko_np_entry">青子的變身寶具</string>
-    <string name="fga_po_aoko_np_normal">普通寶具</string>
     <string name="fga_po_aoko_np_deck">青子的配卡：變身前 Q×1 A×2 B×2 → 變身後 Q×1 A×3 B×1（表示張數，非順序）</string>
-    <string name="fga_po_aoko_np_chain_limit">變身寶具須單獨施放，最多只能選擇一個寶具。</string>
-    <string name="fga_po_aoko_np_field">目前前排</string>
-    <string name="fga_po_aoko_np_field_a11y">目前前排位置 %1$d</string>
-    <string name="fga_po_aoko_np_owner">開戰時青子的位置</string>
-    <string name="fga_po_aoko_np_owner_a11y">開戰時青子的位置 %1$d</string>
-    <string name="fga_po_aoko_np_plain">一般指令卡偏好</string>
     <string name="fga_po_aoko_np_plain_help">依一般偏好選卡。請將本波其他從者的自動寶具設為「無」。</string>
     <string name="fga_po_aoko_np_qb">寶具 → 青子的 Q → 不變化的 B</string>
     <string name="fga_po_aoko_np_qb_help">需要青子的 Q 和兩張 B。若無法確認僅一張 B 帶有交換標記，將在選卡前停止。</string>
-    <string name="fga_po_aoko_np_add">加入紀錄</string>
-    <string name="fga_po_aoko_np_save_hint">加入後，在編輯器中點選「%1$s」儲存。</string>
-    <string name="fga_po_aoko_np_choose_field">請選擇前排位置</string>
-    <string name="fga_po_aoko_np_preview">前排 %1$d · 初始位置 %2$d   %3$s</string>
     <string name="fga_po_aoko_np_insertion_conflict">本回合已設定攻擊。請返回並選擇其他插入位置。</string>
-    <string name="fga_po_normal_priority">一般指令卡偏好</string>
     <string name="fga_po_strict_any_owner">不限</string>
-    <string name="fga_po_strict_command_preview">指令：%1$s</string>
-    <string name="fga_po_strict_help">選擇恰好 3 張一般指令卡。不使用一般偏好、寶具或寶具前墊刀。選擇「不限」時無須辨識從者。若無法辨識所有指定的卡片，將停止，不選擇替代卡片。</string>
-    <string name="fga_po_no_np">不指定寶具</string>
-    <string name="fga_po_strict_order">嚴格指定指令卡順序</string>
-    <string name="fga_po_strict_owner">從者的初始隊伍位置（1–6；換人後仍追蹤該從者）</string>
-    <string name="fga_po_strict_undo">復原一張</string>
     <string name="fga_po_np_transform_help">4^1 表示由初始隊伍位置 1 的變身從者使用前排位置 1 的寶具。前排位置 2 或 3 的寶具用 5 或 6。在下一回合用 &amp;1qab，依 Quick、Arts、Buster 的順序選擇該從者的指令卡。若要選擇青子的寶具 → Quick → 不變色的 Buster，請用 4^1!qb。</string>
     <string name="fga_po_repair_title">無效的技能指令</string>
     <string name="fga_po_servant_color_help">從者卡色偏好：~1qab2abq 表示初始隊伍位置 1 的從者依 Q、A、B 優先，位置 2 的從者依 A、B、Q 優先。此指令須置於回合末尾，前面可接寶具指令（如 4~1qab）。每名指定從者的 Q、A、B 各使用一次。這是偏好而非限制，一般 Chain 偏好及替代選卡可能改變最終選卡。</string>
@@ -697,4 +679,33 @@ Order Change"</string>
     <string name="fga_po_paste_draft">用貼上的文字取代編輯中的內容</string>
     <string name="fga_po_repair_command">無效的指令。請以文字修復，避免遺失已儲存的指令。</string>
     <string name="fga_po_servant_color_text_notice">此處顯示從者卡色偏好；若要變更偏好，請使用文字編輯器。</string>
+
+    <!-- FGA-PO: upstream-compatible Attack UI and summaries -->
+    <string name="fga_po_atk_np_order">寶具順序第%1$d位</string>
+    <string name="fga_po_atk_np_transform">變身寶具</string>
+    <string name="fga_po_atk_strict_order">指定3張指令卡順序</string>
+    <string name="fga_po_atk_start_slot">開始: #%1$d</string>
+    <string name="fga_po_atk_start_slot_swapped">開始: #%1$d（換人）</string>
+    <string name="fga_po_atk_target_slot">對象: %1$s</string>
+    <string name="fga_po_atk_follow_up_priority">一般指令卡偏好</string>
+    <string name="fga_po_atk_follow_up_qb">Q → 不變化的 B</string>
+    <string name="fga_po_atk_color_priority_chip">卡色偏好: %1$s</string>
+    <string name="fga_po_atk_edit">編輯</string>
+    <string name="fga_po_atk_apply">更新</string>
+    <string name="fga_po_atk_competing_np_spam_warning">本波其他從者的寶具重複已啟用。</string>
+    <string name="fga_po_atk_np_transform_info">追蹤寶具會改變形態的從者（如蒼崎青子等），依戰鬥開始時的隊伍位置（1〜6）識別，以便在換人後與變身後準確辨識指令卡。</string>
+    <string name="fga_po_atk_strict_order_info">嚴格指定3張一般指令卡的順序（適用於蒼崎青子、希耶爾、U-奧爾加瑪麗、泳裝BB等）。不使用一般偏好、寶具或寶具前墊刀。若無法辨識全部指定卡片或從者，將安全停止，不選擇替代卡片。</string>
+    <string name="fga_po_atk_pick_start_slot">開戰時的隊伍位置</string>
+    <string name="fga_po_atk_pick_target_slot">對象從者（開戰時的位置）</string>
+    <string name="fga_po_atk_field_hint">前排%1$d</string>
+    <string name="fga_po_atk_remove_card_a11y">刪除第 %1$d 張卡片（%2$s）</string>
+    <string name="fga_po_atk_replace_conflict">本回合已有其他攻擊或後續動作，無法將此項替換為變身寶具、3張卡序指定或卡色偏好。</string>
+    <string name="fga_po_summary_wave_turn">W%1$d T%2$d: %3$s</string>
+    <string name="fga_po_summary_strict_owner">3張指定 %1$s（開始 #%2$d）</string>
+    <string name="fga_po_summary_strict_any">3張指定 %1$s（不限）</string>
+    <string name="fga_po_summary_np_chain">從者 %1$s 寶具</string>
+    <string name="fga_po_summary_transform_owner">變身（開始 #%1$d）</string>
+    <string name="fga_po_summary_cards_before_np">寶具前: %1$d</string>
+    <string name="fga_po_summary_no_np">不指定寶具（一般偏好）</string>
+    <string name="fga_po_summary_no_np_before">不指定寶具（寶具前 %1$d）</string>
 </resources>

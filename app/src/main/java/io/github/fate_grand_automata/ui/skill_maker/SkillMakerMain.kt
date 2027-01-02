@@ -3,26 +3,30 @@ package io.github.fate_grand_automata.ui.skill_maker
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -50,14 +55,18 @@ fun SkillMakerMain(
     onCommandSpell: () -> Unit,
     onMasterSkills: () -> Unit,
     onAtk: () -> Unit,
+    onEditAttack: () -> Unit,
     onSkill: (Skill.Servant) -> Unit,
     onSkillNoTarget: (Skill.Servant) -> Unit,
     onClear: () -> Unit,
     onDone: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val currentIndex by vm.currentIndex
+
     Column(
         modifier = Modifier
-            .padding(vertical = 16.dp)
+            .padding(vertical = 8.dp)
             .fillMaxSize(),
     ) {
         Row(
@@ -108,15 +117,37 @@ fun SkillMakerMain(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val wave by vm.wave
+                val (wave, turn) = vm.waveAndTurnAt(currentIndex)
                 Text(stringResource(R.string.skill_maker_main_wave, wave))
 
-                val turn by vm.turn
                 Text(stringResource(R.string.skill_maker_main_turn, turn))
             }
         }
 
         SkillHistory(vm)
+
+        val selectedSummary = if (currentIndex > 0) {
+            vm.skillCommand.getOrNull(currentIndex)?.let { entry ->
+                val (entryWave, entryTurn) = vm.waveAndTurnAt(currentIndex)
+                formatEntrySummary(context, entry, entryWave, entryTurn)
+            }
+        } else {
+            null
+        }
+        if (selectedSummary != null) {
+            Text(
+                text = selectedSummary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 4.dp)
+                    .horizontalScroll(rememberScrollState()),
+            )
+        }
 
         Row(
             modifier = Modifier
@@ -129,29 +160,48 @@ fun SkillMakerMain(
                     .fillMaxHeight(),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row {
-                    val currentIndex by vm.currentIndex
+                val actionButtonPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    ButtonWithIcon(
+                        text = R.string.fga_po_atk_edit,
+                        icon = icon(Icons.Default.Edit),
+                        iconDescription = null,
+                        onClick = onEditAttack,
+                        enabled = vm.isEditableAttack(currentIndex),
+                        contentPadding = actionButtonPadding,
+                        iconSpacing = 6.dp,
+                    )
 
                     ButtonWithIcon(
                         text = R.string.skill_maker_main_delete_selected,
                         icon = icon(Icons.Default.Delete),
+                        iconDescription = null,
                         onClick = { vm.onDeleteSelected() },
                         enabled = currentIndex > 0,
-                        modifier = Modifier.padding(end = 5.dp),
+                        contentPadding = actionButtonPadding,
+                        iconSpacing = 6.dp,
                     )
 
                     ButtonWithIcon(
                         text = R.string.skill_maker_main_clear,
                         icon = icon(R.drawable.ic_clear),
+                        iconDescription = null,
                         onClick = onClear,
                         enabled = vm.skillCommand.size > 1,
-                        modifier = Modifier.padding(end = 5.dp),
+                        contentPadding = actionButtonPadding,
+                        iconSpacing = 6.dp,
                     )
 
                     ButtonWithIcon(
                         text = R.string.skill_maker_atk_done,
                         icon = icon(Icons.Default.Check),
+                        iconDescription = null,
                         onClick = onDone,
+                        contentPadding = actionButtonPadding,
+                        iconSpacing = 6.dp,
                     )
                 }
 
@@ -277,7 +327,7 @@ fun SkillHistory(vm: SkillMakerViewModel) {
     val skillCommand = vm.skillCommand
 
     LazyRow(
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
     ) {
         items(skillCommand.size) { index ->
             val item = skillCommand.getOrNull(index)

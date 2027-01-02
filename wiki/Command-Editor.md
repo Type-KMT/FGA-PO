@@ -213,6 +213,7 @@ Also turn on the [Raid Turn Delay](Battle#raid).
 # Editing a command
 
 - Tap an entry in the history to insert new actions after it.
+- Select a committed attack entry in the history to see a one-line summary below it and tap **Edit** to change that attack in place while keeping its turn or wave boundary (`,` / `,#,`).
 - **Delete selected** removes the selected entry, **Clear** removes everything.
 - **Done** saves the command.
 
@@ -241,9 +242,8 @@ Several targets in a row go in brackets, e.g. `b([Ch2A]1)` for Kukulkan's 2nd sk
 
 ## FGA-PO: strict face-card order
 
-In the graphical Command Editor, open **Attack**, turn on **Strict face-card order**, and choose three colors.
-Choose the servant by their original party position (1–6), or choose **Any** if only color order matters.
-Confirm **Next turn** or **Next wave**, then save the command. Other turns continue to use their own existing commands.
+In the graphical Command Editor, open **Attack** with **no** Servant NP selected, then turn on **Exact 3-card order** (ⓘ for details).
+Pick **Target: Any** or **#1–#6** (original party position; still tracked after Order Change), build three removable Quick / Arts / Buster slots, and confirm **Next turn** or **Next wave**. There is no separate strict-order mode chip outside this flow. Save the command when finished.
 
 The equivalent plain-text syntax in the command editor is:
 
@@ -278,7 +278,7 @@ The configuration screen also offers a text-editor entry point. Its copy action 
 
 ### 日本語での使い方
 
-コマンドエディターの「Attack」画面で「カード順の厳密指定」をオンにし、Q/A/Bを3枚、希望の順に押してください。対象は編成時の番号（1〜6）で指定します。「指定なし」は色の順序のみを制約します。オーダーチェンジ後も編成時の番号を使用します。ターンまたはウェーブの確定後、コマンド全体を保存してください。
+コマンドエディターの「Attack」で宝具を選ばない状態にすると **3枚のカード順を指定**（ⓘで説明）が表示されます。オンにし、**対象: 指定なし / #1〜#6** と削除可能な Q/A/B スロット3枚を組み立て、**次のターン** または **次のウェーブ** で確定します。別の厳密指定モード切替はありません。コマンド全体を保存してください。
 
 例えば、青子が編成時の1番なら `&1qab` で青子のQuick → Arts → Busterの3枚に限定します。対象や色が不足・識別不能なら、別のカードで代用せず停止します。FGA-POのカード選択コマンドを指定しないターンは通常の優先順位を使用します。厳密指定は3枚の通常カードを選ぶ機能で、同じターンの宝具指定とは併用できません。通常カード・所有者の認識精度は画面画像に依存するため、実際の画面での確認は別途必要です。初回登場の控えや変身後の画像を確実に照合できない場合は停止します。カードの現在色は画面のQ/A/Bを使い、交換アイコンだけで色や所有者を決めません。厳密指定を使う際はrootスクリーンショットとShizukuを無効にし、画面キャプチャ（MediaProjection）・ユーザー補助を使用してください。
 
@@ -296,12 +296,12 @@ Use the text editor to specify a nonstrict color ranking for selected servants o
 - Existing servant priority is used to rank servant groups; servants without a specified color ranking use the existing card priority. Chain priority, rearranging, NP/NP spam and normal fallback still apply.
 - This is **not** an exact card order or exclusive owner constraint. If cards are missing or owner recognition fails, normal card selection may choose substitutes. For exact order and an exclusive owner use `&` instead.
 - The token must be last in its turn and may immediately follow an ordinary NP/card-before-NP attack; for example, `4~1qab`. Do not combine it with `&` in the same turn.
-- The graphical command history displays and preserves the token; edit the ranking itself in the text editor. Export/import preserves its existing string representation. The graphical editor may canonicalize positional ordering and color letter case when saving.
+- The Attack screen shows a compact removable **Color priority: #1 Q → A → B** chip for an existing `~` token. Remove it before switching to NP Transform or exact order. Human-readable turn summaries also appear below the command history and on the Battle Config screen. Edit the ranking itself in the text editor. Export/import preserves its existing string representation. The graphical editor may canonicalize positional ordering and color letter case when saving.
 - Like strict order, this feature uses MediaProjection screen capture and Accessibility only; disable root screenshots and Shizuku.
 
 ### 日本語
 
-サーヴァント別カード色優先はテキストで編集します。`~1qab2abq` は編成時1番のカードをQ→A→B優先、2番をA→B→Q優先に設定します。各サーヴァントの番号（1〜6）は重複不可で、Q/A/Bを各1文字ずつ指定します。通常のサーヴァント優先順位・チェイン優先・並べ替え・宝具などは引き続き作用します。厳密指定ではないため、対象外のカードも選ばれる場合があります。対象・順序を厳密に限定するなら `&1qab` を使用してください。ターン末尾に配置し、`4~1qab` のように直前の宝具指定は可能です。グラフィカルエディターではこの指定を表示・保持しますが、優先順位の変更はテキスト編集から行います。rootスクリーンショット・Shizukuを無効にしてください。
+サーヴァント別カード色優先はテキストで編集します。Attack 画面には **色優先: #1 Q → A → B** のように表示されます。変身宝具や3枚指定に切り替える場合は先にこのチップを削除します。履歴下や周回設定画面では読みやすい要約が出ます。`~1qab2abq` は編成時1番をQ→A→B優先、2番をA→B→Q優先に設定します。各番号（1〜6）は重複不可で、Q/A/Bを各1文字ずつ指定します。厳密指定ではないため代用カードが選ばれる場合があります。厳密に限定するなら `&1qab` を使用してください。ターン末尾に配置し、`4~1qab` のように直前の宝具指定は可能です。優先順位の変更はテキスト編集から行います。rootスクリーンショット・Shizukuを無効にしてください。
 
 ## Personal Order: transforming NP and strict QAB
 
@@ -320,10 +320,10 @@ or not positively attributed to the selected owner are not replaced with guessed
 
 Example: Aoko starts in original party position 1 and uses the NP at field position 1.
 
-* In the graphical editor, open Attack and select **Aoko’s transforming NP** below the ordinary three NP slots. Choose **Field now** 1, **Party at battle start (Aoko)** 1, and **Transform only**.
-* **Apply** selects the transforming NP for the current attack. It does not save the command. Choose **Next Turn** or **Next Wave** to add it to the editor history. For QAB on the following turn, use **Strict face-card order**, set the original party position to 1, and select Q, A, B. Use **Done** on the main editor to save.
-* To replace an existing committed attack row, insert the replacement immediately before the old row, preserving the intended turn or wave boundary, then delete the old row. The **Edit transformation selection** button only edits the current uncommitted attack selection. If another attack already exists before the insertion point in that turn, the transformation is rejected; select another position instead.
-* Confirm the capture settings before starting: transforming NP, strict card order and servant-specific card priority require MediaProjection and Accessibility. Turn off root screenshots and Shizuku in FGA, then restart the service if settings changed.
+* In the graphical editor, open **Attack** and tap **Servant 1 NP** (or 2/3). With exactly one NP selected, turn on **NP Transform** (? for deck counts and Accessibility requirements). Confirm **Start: #N** (auto-filled from a prior Order Change, with **(swapped)** when members were exchanged; override 1–6 manually if needed).
+* Choose **Card priority** (`4^1`) or **Q → Unchanged B** (`4^1!qb`; locks **Cards before NP** to 0). Tap **Next Turn** or **Next Wave** to commit the row, then **Done** on the main editor to save. For QAB on the following turn, leave NPs unselected, enable **Exact 3-card order**, set **Target** to the original party slot, and pick Q, A, B.
+* Select a committed attack in the history to edit it: a one-line summary appears and **Edit** opens the Attack screen. **Apply** replaces that row in place while preserving `,` / `,#,` boundaries. If the same turn already has another attack or trailing actions, a dialog rejects the replacement.
+* Wave/Turn counters reflect the edited or inserted position; summaries appear below the history and in Battle Config. Transforming NP, exact 3-card order, and servant-specific color priority require MediaProjection and Accessibility. Turn off root screenshots and Shizuku, then restart the service if settings changed.
 
 The equivalent two turns in the text command editor are:
 
@@ -345,29 +345,18 @@ deleted nor exported by the new command. Use MediaProjection + Accessibility as 
 
 ### Aoko: NP → Quick → the Buster that stays Buster
 
-In the transforming-NP graphical dialog, choose **Transform + QB** instead of Transform only. Apply, add the intended turn/wave boundary and save. Alternatively, in the text command editor, replace only the first turn’s `4^1` with `4^1!qb`.
-For three one-turn waves, the attack-only example is `4^1!qb,#,&1qab,#,&1qab`.
-Keep the original skills before each attack. The NP is first; automatic NPs from other slots are ignored for this attack.
-On her normal form’s hand, Aoko’s positively identified Quick and **both** Busters
-must be visible and usable, with a clear exchange mark on exactly one Buster.
-The other Buster is tapped last, regardless of left/right position. If the hand,
-owner or mark cannot be verified, the run stops without tapping an NP or face card.
-This opt-in command does not change displayed colors or ordinary attacks.
-
-The Wave/Turn counters still describe the editor history's end, not the selected insertion point. Confirmed editor rows are saved separately for draft restoration; an attack/dialog selection that has not been added through Next Turn or Next Wave is not a confirmed row and may be lost if the process is killed. A saved command omits its trailing boundary as before. When reopened, a final attack is represented as **Next Wave** by default, so check the intended boundary before appending more turns.
+With one NP selected and **NP Transform** on, pick **Q → Unchanged B** instead of **Card priority**, then **Next Turn** or **Next Wave** and save. In the text editor, change only the NP turn to `4^1!qb`. For three one-turn waves, the attack-only example is `4^1!qb,#,&1qab,#,&1qab`.
+Keep skills before each attack. The NP is first; other servants’ automatic NP repeat is ignored for that attack.
+Aoko’s Quick and **both** Busters must be identifiable, with an exchange mark on exactly one Buster. The unmarked Buster is tapped last. If cards or the mark cannot be verified, the run stops without tapping substitutes.
 
 ### 日本語：青子の宝具変身
 
-1. 周回設定のコマンド編集で「Attack」（攻撃）を開き、通常宝具3枠の下にある「青子の変身宝具」を選びます。青子が元編成1番・現在の前衛1番なら、「現在の前衛」1・「元の編成（戦闘開始時の青子）」1・「変身のみ」を選び、「適用」で攻撃画面に反映します。「次のターン」または「次のウェーブ」で履歴に追加し、次の攻撃で「カード順の厳密指定」・元編成1番・Q/A/Bを選びます。最後にメイン画面の「保存」を押します。テキスト編集でも同じように、宝具を使うターンを `4^1`、次のターンを `&1qab` と指定できます。同じウェーブの次のターンなら `4^1,&1qab`、宝具のターンで第1ウェーブを突破し第2ウェーブの初手でQABを選ぶなら `4^1,#,&1qab` です。変身ターンの宝具は青子だけにするので、そのウェーブでは他のメンバーの宝具のリピート設定を「なし」にしてください。
-2. いつもどおり周回を開始します。前衛2番・3番の宝具なら `5`・`6`、`^` と `&` の直後は**元の編成番号**です。画像登録や周回ごとの確認は不要で、借りたサーヴァントも対象です。
-3. 次の安定した戦闘画面でFGAが変身後の姿を読み直し、指定したサーヴァントのQ→A→Bだけを選びます。対象の入れ替わりや読み違いを区別できないとき、または必要なカードがないときは、別のカードを押さず停止します。
+1. コマンド編集で「Attack」を開き、**サーヴァント 1 宝具**〜**3 宝具** から1つ選びます。**変身宝具**（? で説明）をオンにし、**開始時: #N**（オーダーチェンジ後は自動推定、**(交代)** 表示あり）を確認します。**通常優先**（`4^1`）か **Q → 変化しないB**（`4^1!qb`）を選び、**次のターン**／**次のウェーブ**で履歴に追加します。次ターンのQABは宝具未選択で **3枚のカード順を指定**、対象を元編成番号にして Q/A/B を指定します。メインの **保存** で確定します。テキストでも `4^1` と `&1qab`、`4^1,#,&1qab` など同じ意味です。変身ウェーブでは他メンバーの宝具リピートを「なし」にしてください。
+2. 周回はいつもどおり開始します。`^` と `&` の番号は**元の編成位置**です。
+3. 履歴で確定済みの攻撃を選ぶと要約が出て **編集** から **更新** で同じ行を置き換えられます（区切り `,` / `,#,` は維持）。同じターンに別攻撃や後続があるとダイアログで拒否されます。Wave/Turn は編集・挿入位置を反映し、要約は履歴下と周回設定にも表示されます。
 
-通常青子はQ1・A2・B2、スーパー青子はQ1・A3・B1。交換マークが付いていても、今B表示ならB、今A表示ならAです。Qは変化しません。通常の `4^1` の挙動はそのままです。
+通常青子はQ1・A2・B2、スーパー青子はQ1・A3・B1。マーク付きBはB、マーク付きAはA、Qは変わりません。
 
-**1Tを宝具→Q→変化しないBで固定する場合**：「青子の変身宝具」で「変身＋QB」を選んで適用し、宝具前0枚で履歴に追加して保存します。テキスト編集なら、既存のスキルを残して `4^1` だけを `4^1!qb` に変更・保存します。1ウェーブ1ターンなら攻撃部分は `4^1!qb,#,&1qab,#,&1qab` です。この指定では他のメンバーの宝具リピートはこのターンだけ無視されます。青子本人のQとB2枚のうち、交換マークが片方だけにあることを確認してから、マークのないBを最後に押します。必要なカードやマークを確定できないときは、宝具も通常カードも押さず停止します。
+**宝具→Q→変化しないB**：変身宝具オンで **Q → 変化しないB** を選び、宝具前0枚のまま確定します。テキストなら `4^1!qb`。例 `4^1!qb,#,&1qab,#,&1qab`。
 
-実行前に画面キャプチャ（MediaProjection）とユーザー補助を使用し、FGAの設定で「Root権限でスクリーンショットを撮影する」「Shizukuを使用」をオフにしてください。設定変更後はサービスを再開始します。
-
-「変身設定を編集」は、今の攻撃画面の仮選択を変更するボタンです。確定済みの攻撃履歴を修正する場合は、元の行の直前に意図したターンまたはウェーブ区切りで新しい攻撃を追加し、元の行を削除します。すでに攻撃がある同じターンへの変身指定は拒否するため、挿入位置を選び直してください。
-
-画面のWave/Turn表示は、従来どおり編集履歴全体の末尾の値であり、挿入位置の値ではありません。確定した編集履歴は復元対象ですが、「次のターン／ウェーブ」で履歴に追加する前の攻撃画面・ダイアログの仮選択は、プロセス強制終了時には失われる場合があります。従来どおり保存コマンドから末尾区切りは省略され、再編集時の最終攻撃は既定で「次のウェーブ」として表示されます。後から追記する場合は意図した区切りを確認してください。
+実行前は MediaProjection とユーザー補助を有効にし、rootスクリーンショットと Shizuku をオフにしてください。
