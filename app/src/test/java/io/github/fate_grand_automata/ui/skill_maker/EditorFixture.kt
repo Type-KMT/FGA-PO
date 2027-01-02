@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.ui.skill_maker
 import androidx.lifecycle.SavedStateHandle
 import io.github.fate_grand_automata.scripts.models.AutoSkillAction
 import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
+import io.github.fate_grand_automata.scripts.models.ServantSpamConfig
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import java.lang.reflect.Proxy
@@ -13,9 +14,13 @@ internal class EditorFixture(var saved: String = "") {
             call(method.name, args)
         } as T
 
+    var spam: List<ServantSpamConfig> = emptyList()
+
     private val config = standIn<IBattleConfig> { method, args ->
         when (method) {
             "getSkillCommand" -> saved
+
+            "getSpam" -> spam
 
             "setSkillCommand" -> {
                 saved = args!!.single() as String

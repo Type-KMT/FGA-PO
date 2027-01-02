@@ -33,6 +33,7 @@
     <string name="skill_maker_confirm_clear_title">"Confirm Clear"</string>
     <string name="skill_maker_confirm_clear_message">"This will clear the Skill command. Are you sure?"</string>
     <string name="skill_maker_atk_header">"Attack"</string>
+    <string name="skill_maker_atk_servant_np">"Servant %d NP"</string>
     <string name="skill_maker_atk_cards_before_np">"Cards before NP"</string>
     <string name="skill_maker_atk_done">"Done"</string>
     <string name="skill_maker_atk_next_wave">"Next Wave"</string>
@@ -679,14 +680,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="ce_name_wings_of_manuscript">Manuscript\'s Wings</string>
 
     <!-- FGA-PO: strict face-card order -->
-    <string name="fga_po_no_np">No NP specified</string>
-    <string name="fga_po_strict_order">Strict face-card order</string>
-    <string name="fga_po_normal_priority">Normal card priority</string>
-    <string name="fga_po_strict_help">Choose exactly three face cards. Normal priority, NP and cards before NP are not used. Any means owner identity is not required. If the requested cards cannot be identified, the run stops without selecting other cards.</string>
-    <string name="fga_po_strict_owner">Servant in original party order (1–6; follows order change)</string>
     <string name="fga_po_strict_any_owner">Any</string>
-    <string name="fga_po_strict_undo">Undo</string>
-    <string name="fga_po_strict_command_preview">Command: %1$s</string>
     <string name="fga_po_strict_failure">Strict card selection failed: %1$s. The requested cards could not all be identified. No substitute cards were selected.</string>
     <string name="fga_po_strict_requires_accessibility">Transforming NP, strict card order and servant-specific card priority require screen capture (MediaProjection) and Accessibility. Disable root screenshots and Shizuku before running these commands. Restart the service after changing the settings.</string>
     <string name="po_theme_title">App theme</string>
@@ -710,22 +704,10 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="fga_po_aoko_qb_unverified">No cards were tapped: could not identify Quick and both of the selected servant’s Busters, including which one changes to Arts. Check the hand and the party position.</string>
     <string name="fga_po_np_unverified">Could not identify the party member for the transforming NP (%1$s). Check the original party position and which field position uses the NP.</string>
 
-    <string name="fga_po_aoko_np_entry">Aoko’s transforming NP</string>
-    <string name="fga_po_aoko_np_normal">Normal NP</string>
     <string name="fga_po_aoko_np_deck">Aoko’s deck: Q×1 A×2 B×2 → Q×1 A×3 B×1 after transform (card counts, not order).</string>
-    <string name="fga_po_aoko_np_chain_limit">To transform, keep at most one NP selected.</string>
-    <string name="fga_po_aoko_np_field">Current field</string>
-    <string name="fga_po_aoko_np_field_a11y">Current field %1$d</string>
-    <string name="fga_po_aoko_np_owner">Aoko’s starting position</string>
-    <string name="fga_po_aoko_np_owner_a11y">Aoko’s starting position %1$d</string>
-    <string name="fga_po_aoko_np_plain">Normal card priority</string>
     <string name="fga_po_aoko_np_plain_help">Picks cards by normal priority. Set other servants’ auto NP to None for this wave.</string>
     <string name="fga_po_aoko_np_qb">NP → Aoko’s Q → unchanged B</string>
     <string name="fga_po_aoko_np_qb_help">Needs Aoko’s Q and both Bs. Stops before card selection unless exactly one B shows the swap mark.</string>
-    <string name="fga_po_aoko_np_add">Add to history</string>
-    <string name="fga_po_aoko_np_save_hint">Then tap “%1$s” in the editor.</string>
-    <string name="fga_po_aoko_np_choose_field">Select a field position</string>
-    <string name="fga_po_aoko_np_preview">Field %1$d · Party %2$d   %3$s</string>
 
     <!-- FGA-PO: paired local NP form portraits -->
     <string name="fga_po_aoko_np_insertion_conflict">An attack is already set for this turn. Go back and choose a different insertion point.</string>
@@ -739,4 +721,33 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="fga_po_skill_error_servant_color_terminal">Put the servant-specific card priority after the final attack.</string>
     <string name="fga_po_skill_error_duplicate_priority">Do not specify servant-specific card color priority more than once.</string>
     <string name="fga_po_skill_error_syntax">Check the command syntax and positions.</string>
+
+    <!-- FGA-PO: upstream-compatible Attack UI and summaries -->
+    <string name="fga_po_atk_np_order">NP order %1$d</string>
+    <string name="fga_po_atk_np_transform">NP Transform</string>
+    <string name="fga_po_atk_strict_order">Exact 3-card order</string>
+    <string name="fga_po_atk_start_slot">Start: #%1$d</string>
+    <string name="fga_po_atk_start_slot_swapped">Start: #%1$d (swapped)</string>
+    <string name="fga_po_atk_target_slot">Target: %1$s</string>
+    <string name="fga_po_atk_follow_up_priority">Card priority</string>
+    <string name="fga_po_atk_follow_up_qb">Q → Unchanged B</string>
+    <string name="fga_po_atk_color_priority_chip">Color priority: %1$s</string>
+    <string name="fga_po_atk_edit">Edit</string>
+    <string name="fga_po_atk_apply">Apply</string>
+    <string name="fga_po_atk_competing_np_spam_warning">Another servant’s NP repeat is enabled for this wave.</string>
+    <string name="fga_po_atk_np_transform_info">Tracks a servant whose NP changes form (such as Aoko Aozaki) by battle-start party slot (1–6) so order change and transformed cards are identified accurately.</string>
+    <string name="fga_po_atk_strict_order_info">Picks 3 exact face cards in order (useful for Aoko Aozaki, Ciel, U-Olga Marie, Summer BB, etc.). Normal card priority, NP, and cards before NP are skipped. If any requested card or servant cannot be verified, the run stops safely without tapping substitutes.</string>
+    <string name="fga_po_atk_pick_start_slot">Starting party position</string>
+    <string name="fga_po_atk_pick_target_slot">Target servant (starting position)</string>
+    <string name="fga_po_atk_field_hint">F%1$d</string>
+    <string name="fga_po_atk_remove_card_a11y">Remove card %1$d (%2$s)</string>
+    <string name="fga_po_atk_replace_conflict">This turn already has another attack or trailing actions, so a transform, exact 3-card order, or color priority cannot replace this entry.</string>
+    <string name="fga_po_summary_wave_turn">W%1$d T%2$d: %3$s</string>
+    <string name="fga_po_summary_strict_owner">Exact 3 cards %1$s (Start #%2$d)</string>
+    <string name="fga_po_summary_strict_any">Exact 3 cards %1$s (Any)</string>
+    <string name="fga_po_summary_np_chain">Servant %1$s NP</string>
+    <string name="fga_po_summary_transform_owner">Transform (Start #%1$d)</string>
+    <string name="fga_po_summary_cards_before_np">Before NP: %1$d</string>
+    <string name="fga_po_summary_no_np">No NP (Card priority)</string>
+    <string name="fga_po_summary_no_np_before">No NP (Before NP: %1$d)</string>
 </resources>

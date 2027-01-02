@@ -4,6 +4,21 @@ import androidx.compose.runtime.toMutableStateList
 import io.github.fate_grand_automata.scripts.models.AutoSkillAction
 import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
 
+internal fun hasPrecedingNonNoOpAtkInSameTurn(entries: List<SkillMakerEntry>, beforeIndexExclusive: Int): Boolean {
+    var i = beforeIndexExclusive - 1
+    while (i >= 0) {
+        val entry = entries[i]
+        if (entry is SkillMakerEntry.Next || entry is SkillMakerEntry.Start) return false
+        if (entry is SkillMakerEntry.Action && entry.action is AutoSkillAction.Atk &&
+            entry.action != AutoSkillAction.Atk.noOp()
+        ) {
+            return true
+        }
+        i--
+    }
+    return false
+}
+
 class SkillMakerModel(skillString: String) {
     private fun reduce(
         acc: List<SkillMakerEntry>,
@@ -14,7 +29,14 @@ class SkillMakerModel(skillString: String) {
             val last = acc.last()
 
             if (last is SkillMakerEntry.Action && last.action is AutoSkillAction.Atk) {
-                return acc.subList(0, acc.lastIndex) + separator(last.action) + add
+                val collapseLast = !(
+                    last.action == AutoSkillAction.Atk.noOp() &&
+                        hasPrecedingNonNoOpAtkInSameTurn(acc, acc.lastIndex)
+                    )
+                if (collapseLast) {
+                    return acc.subList(0, acc.lastIndex) + separator(last.action) + add
+                }
+                return acc + separator(AutoSkillAction.Atk.noOp()) + add
             }
         }
 

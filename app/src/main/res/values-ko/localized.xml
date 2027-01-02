@@ -729,6 +729,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="skill_maker_atk_cards_before_np">"보구 전 공격카드"</string>
     <string name="skill_maker_atk_done">"완료"</string>
     <string name="skill_maker_atk_header">"공격"</string>
+    <string name="skill_maker_atk_servant_np">"서번트 %d 보구"</string>
     <string name="skill_maker_atk_next_turn">"동일 웨이브 중
 다음 턴"</string>
     <string name="skill_maker_atk_next_wave">"다음 웨이브"</string>
@@ -958,31 +959,12 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="update_download_success">"다운로드가 완료되었습니다. 5초 내로 재시작됩니다."</string>
     <string name="wait_ap_regen_toast_message">"AP 회복을 기다리고 있습니다. %d분 후 재확인합니다."</string>
     <string name="withdraw_disabled">"모든 서번트가 패배하였으며 자동 철수는 비활성화 상태입니다."</string>
-    <string name="fga_po_aoko_np_entry">아오코의 변신 보구</string>
-    <string name="fga_po_aoko_np_normal">일반 보구</string>
     <string name="fga_po_aoko_np_deck">아오코 카드 구성: 변신 전 Q×1 A×2 B×2 → 변신 후 Q×1 A×3 B×1 (순서가 아닌 장수)</string>
-    <string name="fga_po_aoko_np_chain_limit">변신 보구는 단독으로 사용합니다. 보구를 최대 하나만 선택하세요.</string>
-    <string name="fga_po_aoko_np_field">현재 전열</string>
-    <string name="fga_po_aoko_np_field_a11y">현재 전열 %1$d번</string>
-    <string name="fga_po_aoko_np_owner">시작 시 아오코의 위치</string>
-    <string name="fga_po_aoko_np_owner_a11y">전투 시작 시 아오코의 위치 %1$d번</string>
-    <string name="fga_po_aoko_np_plain">일반 카드 우선순위</string>
     <string name="fga_po_aoko_np_plain_help">일반 우선순위로 선택합니다. 이 웨이브에서 다른 서번트의 자동 보구를 “사용 안 함”으로 설정하세요.</string>
     <string name="fga_po_aoko_np_qb">보구 → 아오코의 Q → 변하지 않는 B</string>
     <string name="fga_po_aoko_np_qb_help">아오코의 Q와 B 2장이 필요합니다. B 중 교체 마크가 1장인지 확인되지 않으면 카드 선택 전에 중지합니다.</string>
-    <string name="fga_po_aoko_np_add">기록에 추가</string>
-    <string name="fga_po_aoko_np_save_hint">추가한 뒤 편집기에서 “%1$s”를 눌러 저장하세요.</string>
-    <string name="fga_po_aoko_np_choose_field">전열 위치를 선택하세요</string>
-    <string name="fga_po_aoko_np_preview">전열 %1$d · 최초 위치 %2$d   %3$s</string>
     <string name="fga_po_aoko_np_insertion_conflict">이 턴에는 이미 공격이 설정되어 있습니다. 돌아가서 다른 삽입 위치를 선택하세요.</string>
-    <string name="fga_po_normal_priority">일반 카드 우선순위</string>
     <string name="fga_po_strict_any_owner">제한 없음</string>
-    <string name="fga_po_strict_command_preview">커맨드: %1$s</string>
-    <string name="fga_po_strict_help">일반 커맨드 카드 3장을 정확히 지정합니다. 일반 카드 우선순위, 보구, 보구 전 공격카드는 사용하지 않습니다. 제한 없음을 선택하면 서번트를 식별할 필요가 없습니다. 지정한 카드를 모두 식별하지 못하면 다른 카드를 선택하지 않고 중지합니다.</string>
-    <string name="fga_po_no_np">보구 지정 안 함</string>
-    <string name="fga_po_strict_order">카드 순서 엄격 지정</string>
-    <string name="fga_po_strict_owner">서번트 최초 편성 위치 (1–6, 오더 체인지 후에도 추적)</string>
-    <string name="fga_po_strict_undo">한 장 되돌리기</string>
     <string name="fga_po_np_transform_help">4^1은 전투 시작 시 편성 1번인 변신 서번트가 현재 전열 1번의 보구를 사용하도록 지정합니다. 현재 전열 2번과 3번의 보구는 5 또는 6으로 지정하세요. 다음 턴에 &amp;1qab를 사용하면 해당 서번트의 카드를 Quick, Arts, Buster 순서로 선택합니다. 아오코의 보구 → Quick → 색이 변하지 않는 Buster를 선택하려면 4^1!qb를 사용하세요.</string>
     <string name="fga_po_repair_title">잘못된 스킬 커맨드</string>
     <string name="fga_po_servant_color_help">서번트별 카드 색상 우선순위: ~1qab2abq는 최초 편성 1번 서번트에 Q, A, B 순서, 2번 서번트에 A, B, Q 순서의 우선순위를 지정합니다. 턴 끝에 입력하며 4~1qab와 같이 앞에 보구 커맨드를 둘 수 있습니다. 지정한 서번트마다 Q, A, B를 한 번씩 사용하세요. 이는 우선순위이며 제한이 아니므로 일반 체인 우선순위나 대체 카드 선택에 따라 최종 카드가 달라질 수 있습니다.</string>
@@ -1008,4 +990,33 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="fga_po_paste_draft">붙여넣은 텍스트로 편집 중인 내용 바꾸기</string>
     <string name="fga_po_repair_command">잘못된 커맨드입니다. 저장된 커맨드를 잃지 않도록 텍스트로 수정하세요.</string>
     <string name="fga_po_servant_color_text_notice">여기에 서번트별 카드 색상 우선순위가 표시됩니다. 우선순위를 변경하려면 텍스트 편집기를 사용하세요.</string>
+
+    <!-- FGA-PO: upstream-compatible Attack UI and summaries -->
+    <string name="fga_po_atk_np_order">보구 순서 %1$d번째</string>
+    <string name="fga_po_atk_np_transform">변신 보구</string>
+    <string name="fga_po_atk_strict_order">3장의 카드 순서 지정</string>
+    <string name="fga_po_atk_start_slot">시작: #%1$d</string>
+    <string name="fga_po_atk_start_slot_swapped">시작: #%1$d (교체)</string>
+    <string name="fga_po_atk_target_slot">대상: %1$s</string>
+    <string name="fga_po_atk_follow_up_priority">일반 카드 우선순위</string>
+    <string name="fga_po_atk_follow_up_qb">Q → 변하지 않는 B</string>
+    <string name="fga_po_atk_color_priority_chip">색상 우선: %1$s</string>
+    <string name="fga_po_atk_edit">편집</string>
+    <string name="fga_po_atk_apply">적용</string>
+    <string name="fga_po_atk_competing_np_spam_warning">이 웨이브에서 다른 서번트의 보구 반복이 활성화되어 있습니다.</string>
+    <string name="fga_po_atk_np_transform_info">보구로 형태가 변하는 서번트(아오코 등)를 전투 시작 시 편성 위치(1–6)로 추적하여, 오더 체인지 후와 변신 후 카드를 정확히 식별합니다.</string>
+    <string name="fga_po_atk_strict_order_info">일반 커맨드 카드 3장의 순서를 엄격히 지정합니다(아오코, C.I.E.L, U-올가마리, 수영복 BB 등에 유용). 일반 카드 우선순위, 보구, 보구 전 공격카드는 사용하지 않습니다. 지정한 카드나 서번트를 식별할 수 없으면 대체 카드를 누르지 않고 안전하게 중지합니다.</string>
+    <string name="fga_po_atk_pick_start_slot">시작 시 편성 위치</string>
+    <string name="fga_po_atk_pick_target_slot">대상 서번트(시작 시 위치)</string>
+    <string name="fga_po_atk_field_hint">전열 %1$d</string>
+    <string name="fga_po_atk_remove_card_a11y">%1$d번째 카드(%2$s) 삭제</string>
+    <string name="fga_po_atk_replace_conflict">이 턴에 다른 공격이나 후속 동작이 있어 변신 보구, 3장 순서 지정 또는 색상 우선으로 바꿀 수 없습니다.</string>
+    <string name="fga_po_summary_wave_turn">W%1$d T%2$d: %3$s</string>
+    <string name="fga_po_summary_strict_owner">3장 지정 %1$s (시작 #%2$d)</string>
+    <string name="fga_po_summary_strict_any">3장 지정 %1$s (제한 없음)</string>
+    <string name="fga_po_summary_np_chain">서번트 %1$s 보구</string>
+    <string name="fga_po_summary_transform_owner">변신 (시작 #%1$d)</string>
+    <string name="fga_po_summary_cards_before_np">보구 전: %1$d</string>
+    <string name="fga_po_summary_no_np">보구 지정 안 함 (일반 우선순위)</string>
+    <string name="fga_po_summary_no_np_before">보구 지정 안 함 (보구 전 %1$d)</string>
 </resources>

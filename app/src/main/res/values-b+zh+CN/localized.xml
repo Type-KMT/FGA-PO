@@ -513,6 +513,7 @@
     <string name="skill_maker_atk_cards_before_np">"宝具前垫刀"</string>
     <string name="skill_maker_atk_done">"完成"</string>
     <string name="skill_maker_atk_header">"攻击指令"</string>
+    <string name="skill_maker_atk_servant_np">"从者 %d 宝具"</string>
     <string name="skill_maker_atk_next_turn">"下一回合
 （同一波敌人）"</string>
     <string name="skill_maker_atk_next_wave">"下一波"</string>
@@ -665,31 +666,12 @@
     <string name="update_download_success">"下载成功。5秒后将重启APP。"</string>
     <string name="wait_ap_regen_toast_message">"等待体力回复中，%d 分钟后再次检查"</string>
     <string name="withdraw_disabled">"无设定撤退且从者全灭"</string>
-    <string name="fga_po_aoko_np_entry">青子的变身宝具</string>
-    <string name="fga_po_aoko_np_normal">普通宝具</string>
     <string name="fga_po_aoko_np_deck">青子的配卡：变身前 Q×1 A×2 B×2 → 变身后 Q×1 A×3 B×1（表示张数，非顺序）</string>
-    <string name="fga_po_aoko_np_chain_limit">变身宝具须单独施放，最多只能选择一个宝具。</string>
-    <string name="fga_po_aoko_np_field">当前前排</string>
-    <string name="fga_po_aoko_np_field_a11y">当前前排位置 %1$d</string>
-    <string name="fga_po_aoko_np_owner">开战时青子的位置</string>
-    <string name="fga_po_aoko_np_owner_a11y">开战时青子的位置 %1$d</string>
-    <string name="fga_po_aoko_np_plain">常规指令卡优先级</string>
     <string name="fga_po_aoko_np_plain_help">按常规优先级选卡。请将本波其他从者的自动宝具设为“无”。</string>
     <string name="fga_po_aoko_np_qb">宝具 → 青子的 Q → 不变化的 B</string>
     <string name="fga_po_aoko_np_qb_help">需要青子的 Q 和两张 B。若无法确认仅一张 B 带有交换标记，将在选卡前停止。</string>
-    <string name="fga_po_aoko_np_add">添加到记录</string>
-    <string name="fga_po_aoko_np_save_hint">添加后，在编辑器中点按“%1$s”保存。</string>
-    <string name="fga_po_aoko_np_choose_field">请选择前排位置</string>
-    <string name="fga_po_aoko_np_preview">前排 %1$d · 初始位置 %2$d   %3$s</string>
     <string name="fga_po_aoko_np_insertion_conflict">本回合已设置攻击。请返回并选择其他插入位置。</string>
-    <string name="fga_po_normal_priority">常规指令卡优先级</string>
     <string name="fga_po_strict_any_owner">不限</string>
-    <string name="fga_po_strict_command_preview">指令：%1$s</string>
-    <string name="fga_po_strict_help">选择恰好 3 张普通指令卡。不使用常规优先级、宝具或宝具前垫刀。选择“不限”时无须识别从者。若无法识别全部指定卡片，将停止，不选择替代卡片。</string>
-    <string name="fga_po_no_np">不指定宝具</string>
-    <string name="fga_po_strict_order">严格指定指令卡顺序</string>
-    <string name="fga_po_strict_owner">从者的初始编队位置（1–6；换人后仍追踪该从者）</string>
-    <string name="fga_po_strict_undo">撤回一张</string>
     <string name="fga_po_np_transform_help">4^1 表示由初始编队位置 1 的变身从者使用前排位置 1 的宝具。前排位置 2 或 3 的宝具用 5 或 6。在下一回合用 &amp;1qab，按 Quick、Arts、Buster 的顺序选择该从者的指令卡。若要选择青子的宝具 → Quick → 不变色的 Buster，请用 4^1!qb。</string>
     <string name="fga_po_repair_title">无效的技能指令</string>
     <string name="fga_po_servant_color_help">从者卡色优先级：~1qab2abq 表示初始编队位置 1 的从者按 Q、A、B 优先，位置 2 的从者按 A、B、Q 优先。该指令须放在回合末尾，前面可接宝具指令（如 4~1qab）。每名指定从者的 Q、A、B 各使用一次。这是优先级而非限制，常规连携优先级及备用选卡可能改变最终选卡。</string>
@@ -715,4 +697,33 @@
     <string name="fga_po_paste_draft">用粘贴的文本替换编辑中的内容</string>
     <string name="fga_po_repair_command">无效的指令。请以文本修复，避免丢失已保存的指令。</string>
     <string name="fga_po_servant_color_text_notice">此处显示从者卡色优先级；若要更改优先级，请使用文本编辑器。</string>
+
+    <!-- FGA-PO: upstream-compatible Attack UI and summaries -->
+    <string name="fga_po_atk_np_order">宝具顺序第%1$d位</string>
+    <string name="fga_po_atk_np_transform">变身宝具</string>
+    <string name="fga_po_atk_strict_order">指定3张指令卡顺序</string>
+    <string name="fga_po_atk_start_slot">开始: #%1$d</string>
+    <string name="fga_po_atk_start_slot_swapped">开始: #%1$d（换人）</string>
+    <string name="fga_po_atk_target_slot">目标: %1$s</string>
+    <string name="fga_po_atk_follow_up_priority">常规指令卡优先级</string>
+    <string name="fga_po_atk_follow_up_qb">Q → 不变化的 B</string>
+    <string name="fga_po_atk_color_priority_chip">卡色优先: %1$s</string>
+    <string name="fga_po_atk_edit">编辑</string>
+    <string name="fga_po_atk_apply">更新</string>
+    <string name="fga_po_atk_competing_np_spam_warning">本波其他从者的宝具重复已启用。</string>
+    <string name="fga_po_atk_np_transform_info">追踪宝具会改变形态的从者（如苍崎青子等），按战斗开始时的编队位置（1〜6）识别，以便在换人后和变身后准确识别指令卡。</string>
+    <string name="fga_po_atk_strict_order_info">严格指定3张普通指令卡的顺序（适用于苍崎青子、希耶尔、U-奥尔加玛丽、泳装BB等）。不使用常规优先级、宝具或宝具前垫刀。若无法识别全部指定卡片或从者，将安全停止，不选择替代卡片。</string>
+    <string name="fga_po_atk_pick_start_slot">开战时的编队位置</string>
+    <string name="fga_po_atk_pick_target_slot">目标从者（开战时的位置）</string>
+    <string name="fga_po_atk_field_hint">前排%1$d</string>
+    <string name="fga_po_atk_remove_card_a11y">删除第 %1$d 张卡片（%2$s）</string>
+    <string name="fga_po_atk_replace_conflict">本回合已有其他攻击或后续动作，无法将此项替换为变身宝具、3张卡序指定或卡色优先。</string>
+    <string name="fga_po_summary_wave_turn">W%1$d T%2$d: %3$s</string>
+    <string name="fga_po_summary_strict_owner">3张指定 %1$s（开始 #%2$d）</string>
+    <string name="fga_po_summary_strict_any">3张指定 %1$s（不限）</string>
+    <string name="fga_po_summary_np_chain">从者 %1$s 宝具</string>
+    <string name="fga_po_summary_transform_owner">变身（开始 #%1$d）</string>
+    <string name="fga_po_summary_cards_before_np">宝具前: %1$d</string>
+    <string name="fga_po_summary_no_np">不指定宝具（常规优先级）</string>
+    <string name="fga_po_summary_no_np_before">不指定宝具（宝具前 %1$d）</string>
 </resources>

@@ -17,6 +17,8 @@ import kotlin.test.assertTrue
  * saved-command compatibility. Uses only production models and the ViewModel.
  */
 class AokoUiHistoryCompatibilityTest {
+    private val defaultRoster = OrderChangeRoster(listOf(1, 2, 3), listOf(4, 5, 6), hasOrderChange = false)
+
     private fun historyRoundTrip(attack: AutoSkillAction.Atk, token: String, wave: Boolean = false) {
         val fixture = EditorFixture()
         val vm = fixture.open()
@@ -65,11 +67,17 @@ class AokoUiHistoryCompatibilityTest {
     fun allThreeFieldsAndSixStartingSlotsKeepHistoryAndBothPriorityModes() {
         for (field in 1..3) {
             for (owner in 1..6) {
-                val plain = assertNotNull(
-                    resolveAtkAction(AttackMode.Transform, field.toString(), 0, owner, false),
+                val plainDraft = AttackDraft(
+                    npSequence = field.toString(),
+                    cardsBeforeNp = 0,
+                    transformEnabled = true,
+                    chosenOwner = owner,
+                    aokoNpQb = false,
                 )
+                val plain = assertNotNull(resolveAttackDraft(plainDraft, defaultRoster.frontSlots))
                 val plainToken = "${field + 3}^$owner"
                 assertEquals(plainToken, SkillMakerEntry.Action(plain).toString())
+                assertEquals(plainDraft, AttackDraft.fromAtk(plain, defaultRoster.frontSlots))
                 val plainUse = plain.toNPUsage()
                 assertEquals(owner, plainUse.npTransformOwner?.position)
                 assertEquals(0, plainUse.cardsBeforeNP)
@@ -77,11 +85,17 @@ class AokoUiHistoryCompatibilityTest {
                 assertEquals(plain, AutoSkillCommand.parse(plainToken)[0, 0].single() as AutoSkillAction.Atk)
                 historyRoundTrip(plain, plainToken)
 
-                val qb = assertNotNull(
-                    resolveAtkAction(AttackMode.Transform, field.toString(), 0, owner, true),
+                val qbDraft = AttackDraft(
+                    npSequence = field.toString(),
+                    cardsBeforeNp = 0,
+                    transformEnabled = true,
+                    chosenOwner = owner,
+                    aokoNpQb = true,
                 )
+                val qb = assertNotNull(resolveAttackDraft(qbDraft, defaultRoster.frontSlots))
                 val qbToken = "$plainToken!qb"
                 assertEquals(qbToken, SkillMakerEntry.Action(qb).toString())
+                assertEquals(qbDraft, AttackDraft.fromAtk(qb, defaultRoster.frontSlots))
                 val qbUse = qb.toNPUsage()
                 assertEquals(owner, qbUse.npTransformOwner?.position)
                 assertEquals(0, qbUse.cardsBeforeNP)
@@ -97,12 +111,15 @@ class AokoUiHistoryCompatibilityTest {
         for (field in 1..3) {
             for (before in 0..2) {
                 val normal = assertNotNull(
-                    resolveAtkAction(
-                        npSequence = field.toString(),
-                        cardsBeforeNp = before,
-                        mode = AttackMode.Normal,
-                        chosenOwner = 6,
-                        aokoNpQb = true,
+                    resolveAttackDraft(
+                        AttackDraft(
+                            npSequence = field.toString(),
+                            cardsBeforeNp = before,
+                            transformEnabled = false,
+                            chosenOwner = 6,
+                            aokoNpQb = true,
+                        ),
+                        defaultRoster.frontSlots,
                     ),
                 )
                 assertEquals(makeAtkAction(field.toString(), before), normal)
@@ -113,23 +130,64 @@ class AokoUiHistoryCompatibilityTest {
     }
 
     @Test
-    fun transformModeDefaultsToSharedFrontFieldAndAcceptsExplicitStartingSlots() {
+    fun transformModeDefaultsToInferredRosterSlotAndAcceptsExplicitStartingSlots() {
+        val swappedRoster = OrderChangeRoster.fromEntries(SkillMakerModel("x23").skillCommand, 2)
+        assertEquals(listOf(1, 6, 3), swappedRoster.frontSlots)
+        val swappedInferred = assertNotNull(
+            resolveAttackDraft(
+                AttackDraft(npSequence = "2", transformEnabled = true),
+                swappedRoster.frontSlots,
+            ),
+        )
+        assertEquals("5^6", SkillMakerEntry.Action(swappedInferred).toString())
+
         for (field in 1..3) {
-            val defaultPlain = assertNotNull(resolveAtkAction(AttackMode.Transform, field.toString(), 0, null, false))
+            val defaultPlain = assertNotNull(
+                resolveAttackDraft(
+                    AttackDraft(npSequence = field.toString(), transformEnabled = true),
+                    defaultRoster.frontSlots,
+                ),
+            )
             assertEquals("${field + 3}^$field", SkillMakerEntry.Action(defaultPlain).toString())
-            val defaultQb = assertNotNull(resolveAtkAction(AttackMode.Transform, field.toString(), 0, null, true))
+            val defaultQb = assertNotNull(
+                resolveAttackDraft(
+                    AttackDraft(npSequence = field.toString(), transformEnabled = true, aokoNpQb = true),
+                    defaultRoster.frontSlots,
+                ),
+            )
             assertEquals("${field + 3}^$field!qb", SkillMakerEntry.Action(defaultQb).toString())
             for (owner in 1..6) {
                 for (before in 0..2) {
-                    val plain =
-                        assertNotNull(resolveAtkAction(AttackMode.Transform, field.toString(), before, owner, false))
+                    val plain = assertNotNull(
+                        resolveAttackDraft(
+                            AttackDraft(
+                                npSequence = field.toString(),
+                                cardsBeforeNp = before,
+                                transformEnabled = true,
+                                chosenOwner = owner,
+                                aokoNpQb = false,
+                            ),
+                            defaultRoster.frontSlots,
+                        ),
+                    )
                     val token = (if (before == 0) "" else "n$before") + "${field + 3}^$owner"
                     assertEquals(token, SkillMakerEntry.Action(plain).toString())
                     assertEquals(owner, plain.toNPUsage().npTransformOwner?.position)
                     assertEquals(before, plain.toNPUsage().cardsBeforeNP)
                     assertFalse(plain.toNPUsage().aokoNpQb)
                 }
-                val qb = assertNotNull(resolveAtkAction(AttackMode.Transform, field.toString(), 0, owner, true))
+                val qb = assertNotNull(
+                    resolveAttackDraft(
+                        AttackDraft(
+                            npSequence = field.toString(),
+                            cardsBeforeNp = 0,
+                            transformEnabled = true,
+                            chosenOwner = owner,
+                            aokoNpQb = true,
+                        ),
+                        defaultRoster.frontSlots,
+                    ),
+                )
                 assertEquals("${field + 3}^$owner!qb", SkillMakerEntry.Action(qb).toString())
                 assertEquals(owner, qb.toNPUsage().npTransformOwner?.position)
                 assertTrue(qb.toNPUsage().aokoNpQb)
@@ -138,12 +196,45 @@ class AokoUiHistoryCompatibilityTest {
     }
 
     @Test
-    fun onlyExplicitCardModesCanProceedWithoutAnNp() {
-        assertNull(resolveAtkAction(AttackMode.Normal, "", 0, null, false))
-        assertNull(resolveAtkAction(AttackMode.Transform, "", 0, null, false))
-        assertEquals(AutoSkillAction.Atk.noOp(), resolveAtkAction(AttackMode.NoNp, "1", 0, 6, true))
-        assertNull(resolveAtkAction(AttackMode.Strict, "2", 0, 6, true, "QA", 1))
-        val strict = assertNotNull(resolveAtkAction(AttackMode.Strict, "2", 0, 6, true, "QAB", 1))
+    fun zeroNpDefaultIsUpstreamNoOpWhileTransformAndStrictStayGuarded() {
+        assertEquals(
+            AutoSkillAction.Atk.noOp(),
+            resolveAttackDraft(AttackDraft(), defaultRoster.frontSlots),
+        )
+        assertEquals(
+            AutoSkillAction.Atk.cardsBeforeNP(1),
+            resolveAttackDraft(AttackDraft(cardsBeforeNp = 1), defaultRoster.frontSlots),
+        )
+        assertNull(
+            resolveAttackDraft(
+                AttackDraft(npSequence = "", transformEnabled = true),
+                defaultRoster.frontSlots,
+            ),
+        )
+        assertNull(
+            resolveAttackDraft(
+                AttackDraft(npSequence = "12", transformEnabled = true),
+                defaultRoster.frontSlots,
+            ),
+        )
+        assertNull(
+            resolveAttackDraft(
+                AttackDraft(npSequence = "1", cardsBeforeNp = 1, transformEnabled = true, aokoNpQb = true),
+                defaultRoster.frontSlots,
+            ),
+        )
+        assertNull(
+            resolveAttackDraft(
+                AttackDraft(strictMode = true, strictSequence = "QA", strictOwner = 1),
+                defaultRoster.frontSlots,
+            ),
+        )
+        val strict = assertNotNull(
+            resolveAttackDraft(
+                AttackDraft(strictMode = true, strictSequence = "QAB", strictOwner = 1),
+                defaultRoster.frontSlots,
+            ),
+        )
         assertEquals("&1qab", SkillMakerEntry.Action(strict).toString())
     }
 
@@ -165,10 +256,36 @@ class AokoUiHistoryCompatibilityTest {
         assertNull(makeAtkAction("12", 2))
         assertNull(makeAtkAction("12", 0, 1))
         assertNull(makeAtkAction("12", 0, 1, true))
-        assertNull(resolveAtkAction(AttackMode.Transform, "", 0, 1, false))
-        assertNull(resolveAtkAction(AttackMode.Transform, "12", 0, null, false))
-        assertNull(resolveAtkAction(AttackMode.Transform, "1", 0, 7, false))
-        assertNull(resolveAtkAction(AttackMode.Transform, "1", 1, 1, true))
+        assertNull(
+            resolveAttackDraft(
+                AttackDraft(npSequence = "", transformEnabled = true, chosenOwner = 1),
+                defaultRoster.frontSlots,
+            ),
+        )
+        assertNull(
+            resolveAttackDraft(
+                AttackDraft(npSequence = "12", transformEnabled = true),
+                defaultRoster.frontSlots,
+            ),
+        )
+        assertNull(
+            resolveAttackDraft(
+                AttackDraft(npSequence = "1", transformEnabled = true, chosenOwner = 7),
+                defaultRoster.frontSlots,
+            ),
+        )
+        assertNull(
+            resolveAttackDraft(
+                AttackDraft(
+                    npSequence = "1",
+                    cardsBeforeNp = 1,
+                    transformEnabled = true,
+                    chosenOwner = 1,
+                    aokoNpQb = true,
+                ),
+                defaultRoster.frontSlots,
+            ),
+        )
 
         for (text in listOf(
             "4^",
